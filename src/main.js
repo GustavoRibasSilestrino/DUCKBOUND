@@ -64,6 +64,7 @@ async function inicia() {
     const d = frente.clone(); let nota = 0.72; for (const a of lg.alvos?.() ?? []) { alvoG.copy(a).sub(p); const l = alvoG.length(); if (l > 17 || l < 0.4) continue; const k = alvoG.dot(frente) / l; if (k > nota) { nota = k; d.copy(alvoG).divideScalar(l); } }
     const q = lg.desenho.quack(p, d); lg.grito?.(q); treme(1); ctl.treme(0.7, 170); if (lg.mapa.fundo(p.x, p.z) < -0.2 && p.y < 2.2) { lg.lago.anel(p.x + d.x * 1.5, p.z + d.z * 1.5, t + 0.1, 0.9); lg.lago.anel(p.x + d.x * 4, p.z + d.z * 4, t + 0.35, 1.1); }
   };
+  pato.aoAgarrar = () => { if (!jogo.sabe) { jogo.sabe = true; diz('Para frente sobe, para trás desce. Pular solta.', 5); } };
   pato.aoMergulhar = (x, z, k) => { lg.desenho.coroa(x, z, k); for (const [a, f] of k > 0.44 ? [[0, 2.1], [0.2, 1.5], [0.46, 1.1], [0.8, 0.7]] : [[0, 1.1], [0.22, 0.6]]) lg.lago.anel(x, z, t + a, f * (0.55 + 0.5 * k)); lg.part.solta('gota', { x, y: 0.05, z }, Math.round(14 + 16 * k), { sobe: 3 + 3 * k, espalha: 1.6 }); if (k > 0.8) { treme(0.5); ctl.treme(0.4, 120); } };
   pato.aoLutar = (pr) => { treme(0.35); ctl.treme(0.5, 60); lg.desenho.risca('fumaca', alvoG.copy(pato.pos).setY(pato.pos.y + 0.9), 2, { espalha: 1.6, sobe: 0.6, vida: 0.35, tam: 0.2 }); lg.sacode?.(pr); };
   pato.aoSoltar = () => { lg.desenho.estoura(alvoG.copy(pato.pos).setY(pato.pos.y + 1), 1); lg.solto?.(); };

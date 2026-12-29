@@ -1,5 +1,6 @@
 // A caverna onde o jogo comeca. Rocha e luz rebatida vem prontas de blender/ (caverna.dat); aqui ela ganha rio, plantas, pendentes, mina, portal e a fase.
 import * as THREE from 'three';
+import { Solidos } from '../jogo/solidos.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { sorteio } from './terreno.js';
 import { modelo, cru, espalha, colisao, criaPortal, criaBicos, Cordas, cordaTrancada } from './itens.js';
@@ -52,14 +53,14 @@ export async function criaCaverna({ r, cfg, U, mats, avisa }) {
   const portal = await criaPortal(cena, U, { x: 44.5, y: -0.52, z: -60.5, giro: 0.712, destino: 'oasis', veste: acende, camadas: FX });
 
   // ---------- pendentes: as lanternas enviadas, cada uma presa por corda no teto ----------
-  const lum = new Luminarias(r, d), PECA = [12, 10, 1, 2, 7, 9, -1, 11, 4, 14, 6, 8, 3, 0, 13], M = new THREE.Matrix4(), UM = V(1, 1, 1), QR = new THREE.Quaternion(), pecas = [], fios = [], RODA = 1.35; // qual peca do conjunto vai em cada ponto de luz
-  const poe = (l, geo, mat, local, forca = 1) => { const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.name = 'pendente'; cena.add(m); pecas.push({ l, m, local, forca, brasa: mat.userData.brasa ?? (mat.isMeshBasicMaterial ? mat.color : null) }); };
+  const lum = new Luminarias(r, d), PECA = [12, 10, 1, 2, 7, 9, -1, 11, 4, 14, 6, 8, 3, 0, 13], M = new THREE.Matrix4(), UM = V(1, 1, 1), QR = new THREE.Quaternion(), pecas = [], fios = [], RODA = 1.35, solidos = new Solidos(); // qual peca do conjunto vai em cada ponto de luz
+  const poe = (l, geo, mat, local, forca = 1) => { const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.name = 'pendente'; cena.add(m); pecas.push({ l, m, local, forca, brasa: mat.userData.brasa ?? (mat.isMeshBasicMaterial ? mat.color : null) }); return m; }, sobe = (l, m, o) => solidos.novo(m, m.geometry, { toca: (v, k) => lum.cutuca(l, v.x, v.z, k), ...o });
   const fio = (l, de, ate) => { const q = ate.clone().sub(de), n = q.length(); fios.push({ l, local: new THREE.Matrix4().compose(de, QR.setFromUnitVectors(BAIXO, q.normalize()).clone(), V(0.022, n, 0.022)) }); };
-  const lanterna = (l, k, onde, giro, esc = 1, de = V()) => { const q = new THREE.Quaternion().setFromAxisAngle(CIMA, giro), c = chama(k), at = (p) => p.clone().sub(c).multiplyScalar(esc).applyQuaternion(q).add(onde); poe(l, lant.pecas[k].geo, acende(acendeVidro(lant.mat, k)), new THREE.Matrix4().compose(at(V()), q, V(esc, esc, esc))); if (de) for (const g of ganchos(k)) fio(l, de, at(g)); };
+  const lanterna = (l, k, onde, giro, esc = 1, de = V()) => { const q = new THREE.Quaternion().setFromAxisAngle(CIMA, giro), c = chama(k), at = (p) => p.clone().sub(c).multiplyScalar(esc).applyQuaternion(q).add(onde); sobe(l, poe(l, lant.pecas[k].geo, acende(acendeVidro(lant.mat, k)), new THREE.Matrix4().compose(at(V()), q, V(esc, esc, esc))), { pendurado: esc < 1 ? 0.6 : 3 }); if (de) for (const g of ganchos(k)) fio(l, de, at(g)); };
   for (const l of lum.l) {
     if (l.fixo) continue; // a 16a luz e o poste da mina (enfeites.js)
     const k = PECA[l.i]; if (k >= 0) { lanterna(l, k, V(0, -l.fio, 0), k === 6 ? 0.5 : k === 8 ? -1.38 : (l.i * 2.4) % 6.28); continue; }
-    const y = -(l.fio - 0.1 - RODA), base = new THREE.Matrix4().makeTranslation(0, y, 0); fio(l, V(), V(0, y, 0)); pend.scene.getObjectByName('pendente_roda').traverse((o) => { if (o.isMesh) poe(l, o.geometry, o.material.name === 'vidro' ? new THREE.MeshBasicMaterial({ toneMapped: false }) : acende(o.material.clone()), base, 4.2); }); // lustre do lago: roda de carroca com quatro lampioes na borda
+    const y = -(l.fio - 0.1 - RODA), base = new THREE.Matrix4().makeTranslation(0, y, 0); fio(l, V(), V(0, y, 0)); pend.scene.getObjectByName('pendente_roda').traverse((o) => { if (o.isMesh) { const m = poe(l, o.geometry, o.material.name === 'vidro' ? new THREE.MeshBasicMaterial({ toneMapped: false }) : acende(o.material.clone()), base, 4.2); if (o.material.name !== 'vidro') sobe(l, m, { tris: 900, pendurado: 3 }); } }); // lustre do lago: roda de carroca com quatro lampioes na borda
     for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, p = V(Math.cos(a) * 0.95, y - 1.27, Math.sin(a) * 0.95); lanterna(l, i % 2 ? 1 : 2, V(p.x, p.y - (i % 2 ? 0.86 : 0.8), p.z), a, 0.72, p); }
   }
   const gC = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); gC.translate(0, -0.5, 0); const matFio = acende(cordaTrancada()), cordas = new THREE.InstancedMesh(gC, matFio, fios.length); cordas.frustumCulled = false; cena.add(cordas);
@@ -71,7 +72,7 @@ export async function criaCaverna({ r, cfg, U, mats, avisa }) {
   // ---------- a fase: lajes, estacas, pontos salvos, plantas e armadilhas ----------
   const part = new Particulas(cena, cfg, U, { caverna: true, lum }), fios2 = new Cordas(cena, 96, matFio);
   const fase = criaFase(cena, { U, mats, tiro, lago, part, cordas: fios2, rede, poste, rochedo, camadas: FX }), forca = (x, z) => corrente(x, z, cr).length();
-  const enf = criaEnfeites(cena, U, { tiro, chao, fundo, d, camadas: FX, bicos: BICOS, modelos: { placa, barril, poste, muro, cogumelo, formacao } }), luzPoste = lum.l.find((l) => l.fixo); pecas.push({ l: luzPoste, brasa: enf.brasa, forca: 1 });
+  const enf = criaEnfeites(cena, U, { tiro, chao, fundo, d, camadas: FX, bicos: BICOS, part, modelos: { placa, barril, poste, muro, cogumelo, formacao } }), luzPoste = lum.l.find((l) => l.fixo); pecas.push({ l: luzPoste, brasa: enf.brasa, forca: 1 });
   const cabe = (x, z) => !tiro(V(x, 0.05, z), CIMA, 2.3) && LADOS.every((l) => !tiro(V(x, 0.45, z), l, 0.75) && !tiro(V(x, 1.1, z), l, 0.75)); // o pato em pe na folha nao encosta na rocha
   const plantas = criaPendentes(cena, U, cipo, { tiro, lampadas: d.lampadas, rota: ROTA, d, borda: d.sol ? beiraDo(d.sol) : [] }), folhas = criaVitorias(cena, vitoria, { fixas: VITORIAS, fundo, forca, d, lago, part, cabe, longe: (x, z, r) => cabe(x, z) && fase.jangadas.every((j) => Math.hypot(j.m.position.x - x, j.m.position.z - z) > r + 1.5) && Math.hypot(ESTACAS.x - x, ESTACAS.z - z) > r + 2 && ROTA.every((q) => Math.hypot(q[0] - x, q[2] - z) > r + 1.2) && enf.livre(x, z, r) }), brilhos = criaBrilhos(cena, U, d.brilhos); criaVagalumes(cena, U, d.brilhos, part); fase.jangadas.push(...folhas.jangadas);
   const bicos = BICOS.map(([x, y, z]) => ({ p: V(x, y, z), viva: true, s: 1 })), ouros = criaBicos(cena, bicos, ouro, { veste: acende, luz: 0.13, camadas: [CAMADA.SOMBRA] });
@@ -80,9 +81,10 @@ export async function criaCaverna({ r, cfg, U, mats, avisa }) {
   if (d.sol) criaCeuDoBuraco(cena, U, d.sol);
   const gotas = []; for (let i = 0; i < 900 && gotas.length < 70; i++) { const x = x0 + rnd() * (d.max[0] - x0), z = z0 + rnd() * (d.max[2] - z0); if (fundo(x, z) > -0.12) continue; const h = tiro(V(x, 0.1, z), CIMA); if (h) gotas.push({ x, z, y: h.point.y }); } const caindo = []; let tG = 1;
 
-  await avisa(0.7, 'Medindo as sombras…'); const cW = colisao([...d.geos, ...pedras.geos, ...portal.geos, ...mina.geos, ...fase.geos, ...enf.geos]), bvh = new MeshBVH(cW, { maxLeafSize: 8 }); cena.environment = ambienteEscuro(r);
+  await avisa(0.7, 'Medindo as sombras…'); const cW = colisao([...d.geos, ...pedras.geos, ...portal.geos, ...mina.geos, ...fase.geos, ...enf.geos, ...brilhos[0].userData.geos]), bvh = new MeshBVH(cW, { maxLeafSize: 8 }); cena.environment = ambienteEscuro(r);
   const postos = new MeshBVH(colisao([portal.geos[0], ...mina.geos, ...enf.paraCam]), { maxLeafSize: 8 }), bvhCam = { raycastFirst(r_, lado) { const a = bruta.raycastFirst(r_, lado), b = postos.raycastFirst(r_, lado); return !a || (b && b.distance < a.distance) ? b : a; } }; // a camera para na pedra e no portal, mas passa pela madeira fina
-  const mapa = { bvh, bvhCam, jangadas: fase.jangadas, bicos, movel: [...fase.movel], fundo, corrente, portal, chao: (x, z, y = 1.7) => chao(x, z, y)?.y ?? 0.4 }, arma = new Armadilhas(cena, { U, tiro, fase, mapa, lago, part, cordas: fios2, rede, corda, fardo, rochedo, formacao, cacador, linga: mats.corda({ color: 0xa9824e }) }); mapa.movel.push(...arma.movel); let jogo = null, gritos = [];
+  const mapa = { bvh, bvhCam, solidos, jangadas: fase.jangadas, bicos, movel: [...fase.movel], fundo, corrente, portal, chao: (x, z, y = 1.7) => chao(x, z, y)?.y ?? 0.4 }, arma = new Armadilhas(cena, { U, tiro, fase, mapa, lago, part, cordas: fios2, rede, corda, fardo, rochedo, formacao, cacador, linga: mats.corda({ color: 0xa9824e }) }); mapa.movel.push(...arma.movel); let jogo = null, gritos = [];
+  for (const j of fase.jangadas) if (!j.folha) solidos.novo(j.m, j.m.geometry, { tris: 500, vivo: () => !j.solto && !!jogo && jogo.pato.pos.y < j.m.position.y - 0.6 }); // por baixo e pelos lados a laje e pedra; em cima quem manda e a jangada
   const relva = criaRelva(cena, U, { r, bvh, fontes: [...d.geos.map((geo) => ({ geo })), ...pedras.geos.map((geo) => ({ geo })), ...fase.lajes.map((m) => ({ geo: m.geometry, dono: m }))] }); mapa.sopro = relva.sopro; mapa.grama = relva.tem;
   const FR = new THREE.Color();
   // o reflexo do rio so guarda pedra, lanterna, brilho, laje e pato: o resto nao se nota na agua e pesa
@@ -90,10 +92,10 @@ export async function criaCaverna({ r, cfg, U, mats, avisa }) {
   cena.traverse((m) => { if (m.isMesh && /^(rocha|rochedo|laje|carrinho)$/.test(m.name) && !m.isInstancedMesh && !m.material.transparent && !m.material.alphaTest && m.material.side === THREE.FrontSide) m.layers.enable(CAMADA.ANTES); });
   return {
     nome: 'caverna', cena, mapa, lago, part, lum, sol: null, pocas, claro: 0.62, inicio: { pos: V(1.5, 0.4, 6.1), giro: Math.PI, yaw: 0.12 }, volta: { pos: portal.frente.clone(), giro: portal.giroSaida }, festa: 'Todos os bicos de ouro da caverna! O portal espera no fundo do salão.', dicaVolta: 'De volta à caverna. Os bicos de ouro que faltam brilham no escuro.', dica: 'O chão é só o rio: pule de pedra em pedra. A correnteza traz você de volta.',
-    liga(j) { jogo = j; arma.liga(j); }, grito: (q) => { arma.grito(q); gritos.push(q); }, alvos: () => arma.alvos(), sacode: (p) => arma.sacode(p), solto: (c) => arma.solto(c), capturou: () => arma.capturou(), arma, fase, relva, pedras,
+    liga(j) { jogo = j; arma.liga(j); }, grito: (q) => { arma.grito(q); gritos.push(q); }, alvos: () => arma.alvos(), sacode: (p) => arma.sacode(p), solto: (c) => arma.solto(c), capturou: () => arma.capturou(), arma, fase, relva, pedras, enf,
     nivel(N) { LU.uSuave.value = N.leve ? 0 : 1; lum.nSlots = N.slots; lum.tamanho(N.lampada, cena); },
     passo(t, dt, pos) {
-      lum.passo(t, dt, pos, cfg.pendentes); balanca(); portal.passo(t, dt, pos); ouros.passo(t, dt); fase.passo(t, dt, jogo); arma.passo(t, dt); gritos = gritos.filter((q) => q.vivo); relva.passo(t, dt, jogo, gritos);
+      lum.passo(t, dt, pos, cfg.pendentes); balanca(); portal.passo(t, dt, pos); ouros.passo(t, dt); fase.passo(t, dt, jogo); arma.passo(t, dt); gritos = gritos.filter((q) => q.vivo); enf.passo(t, dt, jogo); relva.passo(t, dt, jogo, gritos);
       tG -= dt; if (tG < 0 && cfg.particulas.ligado && cfg.particulas.goteiras > 0) { tG = (0.25 + Math.random() * 0.9) / cfg.particulas.goteiras; const p = gotas.filter((g) => (g.x - pos.x) ** 2 + (g.z - pos.z) ** 2 < 260), g = p[Math.floor(Math.random() * p.length)]; if (g) { const q = Math.sqrt((2 * g.y) / 9.5); part.solta('gota', { x: g.x, y: g.y - 0.1, z: g.z }, 1, { espalha: 0, sobe: 0, dura: q + 0.1, tam: 1.1 }); caindo.push([t + q, g]); } } while (caindo.length && caindo[0][0] < t) { const [, g] = caindo.shift(); lago.anel(g.x, g.z, t, 0.7); part.solta('gota', { x: g.x, y: 0.02, z: g.z }, 4, { espalha: 0.45, sobe: 1.5, tam: 0.7 }); }
     },
     luz(cam) { U.uSolCor.value.setRGB(0, 0, 0); const e = cfg.pendentes.escuro; LU.uFundo.value.copy(FR.set('#5fbf98')).multiplyScalar(e); cena.environmentIntensity = 0.7;
