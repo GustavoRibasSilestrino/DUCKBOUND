@@ -8,3 +8,5 @@ dist/
 blender/mixamo/
 *.blend2
 *.oso
+
+.vercel
