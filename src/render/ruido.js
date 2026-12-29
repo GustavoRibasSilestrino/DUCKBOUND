@@ -32,14 +32,6 @@ const SUPERFICIES = {
     cor=mix(vec3(.55,.185,.075),vec3(.80,.36,.16),faixa); cor=mix(cor,vec3(.88,.56,.33),smoothstep(.78,.96,h21(vec2(ic,17.)))*.8);
     cor*=.80+.60*fino+.22*degrau; cor=mix(cor*.55,cor,mix(1.,racha,.6)); cor*=.93+.14*cel.y;
     rug=.80+.16*fino-.12*degrau;` },
-  caverna: { forca: 5, corpo: /* glsl */ `
-    // pedra de desenho: placas grandes e chapadas, risco de nanquim na emenda, filete claro na quina e umas pinceladas
-    float w=fbm(uv*vec2(3.),vec2(3.))*uDist; vec2 a=celula(uv*vec2(4.)+w*.55,vec2(4.)),b=celula(uv*vec2(9.)+w*.8+3.,vec2(9.)); float onde=smoothstep(.0,.22,gn(uv*3.+5.,vec2(3.))),manch=gn(uv*2.+1.,vec2(2.)); vec2 q=fract(uv*4.+w*.55)-.5; float inc=dot(q,vec2(h21(vec2(a.y,2.)),h21(vec2(a.y,7.)))-.5);
-    float falha=smoothstep(-.12,.10,gn(uv*11.,vec2(11.))),tr1=1.-smoothstep(.012,.050,a.x),tr2=(1.-smoothstep(.010,.040,b.x))*onde*falha,quina=smoothstep(.045,.070,a.x)*(1.-smoothstep(.085,.150,a.x)),quina2=smoothstep(.04,.06,b.x)*(1.-smoothstep(.07,.12,b.x))*onde;
-    float tom=clamp(.42+.42*(a.y-.5)+.75*inc+.16*(b.y-.5)*onde+.25*manch,0.,1.)*4.,pint=(floor(tom)+smoothstep(.30,.70,fract(tom)))/4.; vec2 pr=uv*vec2(7.,34.)+vec2(w*4.,w*9.); float pincel=smoothstep(.10,.34,gn(pr,vec2(7.,34.)))*smoothstep(-.05,.2,gn(uv*5.+9.,vec2(5.)));
-    h=clamp(.42+.34*(a.y-.5)+.52*inc+.12*(b.y-.5)*onde-.16*tr1-.10*tr2+.03*pincel,0.,1.);
-    cor=mix(vec3(.150,.215,.205),vec3(.440,.515,.420),pint); cor=mix(cor,vec3(.34,.40,.48),step(.78,h21(vec2(a.y,13.)))*.45); cor*=1.-.20*pincel; cor=mix(cor,vec3(.60,.68,.54),quina*.50*falha+quina2*.28*falha); cor=mix(cor,vec3(.035,.055,.060),tr1*.86*mix(.55,1.,falha)+tr2*.66);
-    rug=.86-.10*quina;` },
   ferro: { forca: 3.2, corpo: /* glsl */ `
     // ferro velho: casca de forja, ferrugem em manchas e furos, riscos claros. rug alto = ferrugem
     float w=fbm(uv*4.,vec2(4.))*uDist,gr=fbm(uv*64.,vec2(64.)),md=fbm(uv*14.+3.,vec2(14.)); vec2 f=celula(uv*38.+w*2.,vec2(38.)); float furo=(1.-smoothstep(.05,.42,1.-f.x))*step(.72,f.y); float fe=smoothstep(-.02,.30,fbm(uv*5.+w*1.4,vec2(5.))+.45*md+.25*gr); fe=max(fe,furo*.8);

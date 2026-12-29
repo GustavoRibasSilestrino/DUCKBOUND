@@ -39,7 +39,7 @@ No controle: X (PlayStation) ou A (Xbox) pula e plana, quadrado ou X solta o QUA
 | Caçador | leva quase um segundo para virar e mais dois e meio para girar a rede, mira onde o pato vai estar e joga | desviar, pisar nele ou acertar o QUACK: fica tonto por 8 s |
 | Paredão | alto demais para o pulo duplo | fazer a rede do caçador cair nas quatro estacas: ela vira cama elástica |
 
-Preso na rede, aperte pular bem rápido; se o tempo acabar, o pato volta ao último lampião aceso. São 25 bicos de ouro. A rota, as estacas e os pontos salvos estão em `src/mundo/fase.js`, a posição e o ritmo de cada armadilha no topo de `src/jogo/armadilhas.js`, e as pedras que caem no topo de `src/jogo/pedras.js`. O pano das redes (que cai, envolve o corpo e estica nas estacas) é simulado em `src/jogo/pano.js`.
+Preso na rede, aperte pular bem rápido; se o tempo acabar, o pato volta ao último lampião aceso. São 25 bicos de ouro. A rota, as estacas e os pontos salvos estão em `src/mundo/fase.js`, a posição e o ritmo de cada armadilha no topo de `src/jogo/armadilhas.js`, e as pedras que caem no topo de `src/jogo/pedras.js`. O salão do portal, no fim, não tem armadilha nem caçador. O pano das redes (que cai, envolve o corpo e estica nas estacas) é simulado em `src/jogo/pano.js`.
 
 ## Telas
 
@@ -55,8 +55,10 @@ O jogo já abre com os gráficos prontos, e cada lugar (caverna e oásis) tem o 
 | Ruído procedural (pedra, caverna, areia, relva, madeira) | `src/render/ruido.js` |
 | Normal map, roughness e oclusão | `src/render/ruido.js` e `src/render/materiais.js` |
 | Céu em HDRI, que também ilumina o oásis | `src/render/ceu.js`, `public/ceu/` |
-| Reflexo planar no lago e nas poças | `src/render/agua.js` |
-| Pedras com cara de desenho: luz em degraus e contorno de tinta | `src/render/contorno.js`; a pintura é feita por `blender/pedra_desenho.py` |
+| Reflexo planar no rio | `src/render/agua.js` |
+| Pedras com cara de desenho: luz em degraus e um contorno bem fraquinho, igual em todas | `src/render/contorno.js` |
+| Paredes: a parede de pedra enviada, costurada num ladrilho que repete e esculpida na malha | `src/render/materiais.js`; o ladrilho (`public/texturas/`) é feito por `blender/parede_1_assa.mjs` e `parede_2_webp.py` |
+| Grama que deita com o pato, o pouso, o QUACK e as pedras que caem | `src/mundo/relva.js` |
 | Traço de quadrinho: balão QUACK, ondas do grito, coroa e vagas do mergulho | `src/render/desenho.js` |
 | Malhas leves para longe, sombra e reflexo; folhas iluminadas por vértice | `src/render/leve.js` |
 | Partículas: poeira na luz, mariposas, goteiras, vaga-lumes | `src/render/particulas.js` |
@@ -71,7 +73,8 @@ A qualidade é escolhida pela placa de vídeo, e a resolução interna se adapta
 | Caverna | `src/mundo/caverna.js` | `blender/caverna_duckbound.blend`; `blender/gerar_caverna.sh` esculpe a rocha e calcula a luz rebatida |
 | Entrada da mina | `src/mundo/mina.js` | `public/modelos/mina.glb` (peças feitas em `blender/mina_1_objetos.py`) e `carrinho.glb` |
 | Plantas, vitórias-régias, musgo e cristais | `src/mundo/flora.js` | `cipo.glb` e `vitoria.glb`; o resto é montado no código |
-| Placa, postes, barris, cogumelos, muros, calçada e formações de pedra | `src/mundo/enfeites.js` | `placa`, `poste`, `barril`, `cogumelo`, `muro`, `piso` e `formacao` em `public/modelos/` |
+| Pedras do caminho, placas penduradas e pedras que caem | `src/mundo/rochedos.js` | `rochedo.glb`, um modelo só para todas |
+| Placa, postes, barris, cogumelos, muros e formações de pedra | `src/mundo/enfeites.js` | `placa`, `poste`, `barril`, `cogumelo`, `muro` e `formacao` em `public/modelos/` |
 | Lanternas | `src/mundo/lanternas.js` | `public/modelos/lanternas.glb`, 15 peças; `PECA` em `caverna.js` diz qual vai em cada ponto de luz |
 | Oásis | `src/mundo/oasis.js` e `src/mundo/mapa.js` | montado no código, com as pedras e os cactos em `public/modelos/` |
 

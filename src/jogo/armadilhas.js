@@ -9,21 +9,21 @@ import { Pano, Corpo } from './pano.js';
 import { Rochas } from './pedras.js';
 
 const V = (...a) => new THREE.Vector3(...a), { smoothstep, clamp, lerp } = THREE.MathUtils, Y = V(0, 1, 0);
-// x, z, altura do piso onde a rede cai, raio que dispara
-const REDES = [[-6.4, -3.6, 1.8, 2.0], [0.2, -7.2, 2.1, 1.5], [4.9, -12.6, 2.5, 1.7], [-1.6, -27.2, 2.3, 1.6], [-2.6, -44.0, 3.2, 2.1], [36.5, -56.0, 0.4, 2.4]];
+// x, z, altura do piso onde a rede cai, raio que dispara. No salao do portal nao ha armadilha: ali a fase ja acabou
+const REDES = [[-6.4, -3.6, 1.8, 2.0], [0.2, -7.2, 2.1, 1.5], [4.9, -12.6, 2.5, 1.7], [-1.6, -27.2, 2.3, 1.6], [-2.6, -44.0, 3.2, 2.1]];
 // x, altura do saco, z, direcao do balanco (x, z), amplitude, ritmo, fase
 const SACOS = [[-3.0, 2.9, -5.5, 0.6, 0.8, 1.9, 1.75, 0], [2.7, 3.6, -9.9, 0.75, 0.66, 2.0, 1.95, 1.2], [1.9, 4.0, -15.3, 0.6, -0.8, 1.9, 2.1, 2.1], [-5.0, 3.8, -31.0, 0.8, -0.6, 2.2, 1.85, 0.4], [-6.6, 4.2, -40.6, 0.75, 0.66, 1.9, 2.05, 3.0], [27.0, 2.0, -45.2, 0.6, 0.8, 1.7, 1.9, 0.9]];
 // x, z, altura onde bate, periodo, fase
 const ROLOS = [[-2.9, -2.1, 0, 3.6, 0], [1.3, -25.2, 0, 3.2, 2.0], [-8.1, -33.6, 2.4, 3.6, 0.6], [1.2, -43.0, 0, 3.2, 1.7]];
 // onde cada peca pendurada e amarrada, nas medidas do modelo. Fardo: a corda ja sai do no do galho; rolos: uma volta de corda perto de cada ponta
 const FARDO = { esc: 3.5, no: [0.018, 0.716, -0.013], meio: [0.074, 0.14, -0.018], fio: 0.0086 }, LINGAS = [{ c: [-0.015, 0.046, -0.01], e: [0.612, 0.791], s: 0.095, r: 0.053 }, { c: [-0.04, 0.041, -0.044], e: [0.992, -0.125], s: 0.07, r: 0.047 }];
-const POSTOS = [{ p: V(6.2, 3.4, -31.6), min: -45.5, max: -20.2, xMax: 17 }, { p: V(51.5, 2.1, -50.5), min: -70, max: -46, xMin: 30, xMax: 60 }];
+const POSTO = { p: V(6.2, 3.4, -31.6), min: -45.5, max: -20.2, xMax: 17 }; // a pedra do lago; so ataca quem esta no trecho das pedras
 const R_REDE = 1.35, TONTO = 8;
 // ritmo do cacador, em segundos: descanso entre duas redes, tempo que ele precisa te ver, laco girando no alto e voo da rede
 const RITMO = { descanso: [2.8, 1.3], nasEstacas: 1.9, ve: 0.8, gira: 1.7, giraEstacas: 1.4, voo: [1.15, 2.0], mira: 0.42 };
 
 export class Armadilhas {
-  constructor(cena, { U, tiro, fase, mapa, lago, part, cordas, rede, corda, fardo, pedras, formacao, cacador, linga }) {
+  constructor(cena, { U, tiro, fase, mapa, lago, part, cordas, rede, corda, fardo, rochedo, formacao, cacador, linga }) {
     Object.assign(this, { cena, U, tiro, fase, mapa, lago, part, cordas, rede }); this.movel = []; this.jogo = null; this.v = V(); this.w = V(); this.c = V(); this.corpo = new Corpo(); const matC = acende(corda.mat.clone()), matF = acende(fardo.mat.clone());
     const objeto = (k, s, geo = corda.pecas[k].geo, mat = matC) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(s); m.layers.enable(CAMADA.SOMBRA); m.name = 'armadilha'; cena.add(m); this.movel.push(m); return m; }, enrolado = (k, s) => { // rolo com duas voltas de corda; a corda do teto se divide em duas e termina dentro delas
       const m = objeto(k, s), { c, e, s: d, r } = LINGAS[k]; m.userData.lacos = [-d, d].map((q) => V(c[0] + e[0] * q, c[1] + r, c[2] + e[1] * q)); m.userData.fios = [cordas.novo(), cordas.novo()]; for (const q of [-d, d]) for (const f of [-0.0062, 0.0062]) { const a = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0064, 7, 22), linga); a.position.set(c[0] + e[0] * (q + f), c[1], c[2] + e[1] * (q + f)); a.rotation.y = Math.atan2(e[0], e[1]) + f * 9; a.scale.set(1, 0.98, 1.1); a.layers.enable(CAMADA.SOMBRA); a.name = 'armadilha'; m.add(a); } return m; }, teto = (x, z, y) => tiro(V(x, y + 1.6, z), Y, 20)?.point.y ?? y + 6;
@@ -31,9 +31,9 @@ export class Armadilhas {
     this.tetos = REDES.map(([x, z, y, r]) => { const yt = teto(x, z, y), m = enrolado(0, 4.4), c = { x, z, y, r, yt: Math.min(yt - 1.1, y + 6.2), alto: yt + 0.1, m, est: 'pronta', t: 0, fio: cordas.novo() }; return c; });
     this.sacos = SACOS.map(([x, y, z, dx, dz, am, w, f]) => { const yt = teto(x, z, y), m = objeto(0, FARDO.esc, fardo.pecas[0].geo, matF), l = Math.hypot(dx, dz); m.userData.niveis = [fardo.pecas[0].geo, reduz(fardo.pecas[0].geo, 5000)]; return { x, y, z, dx: dx / l, dz: dz / l, am, w, f, L: yt - y, piv: V(x, yt + 0.1, z), m, sopro: 0, vs: 0, fio: cordas.novo(), p: V(), ant: V(), raio: 0.62, tb: 0 }; });
     this.rolos = ROLOS.map(([x, z, y, per, f]) => { const yt = teto(x, z, Math.max(y, 1.5)), m = enrolado(1, 4.6); return { x, z, y, per, t: f, yt: Math.min(yt - 0.9, y + 7.5), alto: yt + 0.1, m, est: 'desce', fio: cordas.novo(), p: V(x, yt, z), v: 0, marca: null, raio: 0.95, tb: 0 }; });
-    this.rochas = new Rochas(this, { pedras, formacao });
+    this.rochas = new Rochas(this, { rochedo, formacao });
     // cacador
-    const g = cacador.scene, H = (this.h = { g, est: 'olha', t: 2, viu: 0, posto: 0, giro: 0, p: POSTOS[0].p.clone() }); g.scale.setScalar(4.7); g.traverse((o) => { if (o.isMesh) { o.material = acende(o.material.clone()); o.frustumCulled = false; o.layers.enable(CAMADA.SOMBRA); if (o.material.map) o.material.map.anisotropy = 4; } }); g.name = 'cacador'; cena.add(g); this.movel.push(g); this.mao = g.getObjectByName('maoD'); H.p.y = (tiro(V(H.p.x, H.p.y + 1.5, H.p.z), V(0, -1, 0), 6)?.point.y ?? H.p.y); g.position.copy(H.p);
+    const g = cacador.scene, H = (this.h = { g, est: 'olha', t: 2, viu: 0, giro: 0, p: POSTO.p.clone() }); g.scale.setScalar(4.7); g.traverse((o) => { if (o.isMesh) { o.material = acende(o.material.clone()); o.frustumCulled = false; o.layers.enable(CAMADA.SOMBRA); if (o.material.map) o.material.map.anisotropy = 4; } }); g.name = 'cacador'; cena.add(g); this.movel.push(g); this.mao = g.getObjectByName('maoD'); H.p.y = (tiro(V(H.p.x, H.p.y + 1.5, H.p.z), V(0, -1, 0), 6)?.point.y ?? H.p.y); g.position.copy(H.p);
     this.mix = new THREE.AnimationMixer(g); this.ac = {}; for (const c of cacador.animations) { const a = (this.ac[c.name] = this.mix.clipAction(c)); if (['Festa', 'Lancar'].includes(c.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } this.toca('Parado', 0); this.naMao = objeto(0, 2.1); this.naMao.visible = false;
   }
   toca(n, t = 0.18, v = 1) { const a = this.ac[n]; if (!a) return; if (this.at !== a || n === 'Lancar' || n === 'Festa') { a.reset().setEffectiveWeight(1).play(); if (this.at && this.at !== a) this.at.crossFadeTo(a, t, false); this.at = a; } a.timeScale = v; }
@@ -122,8 +122,7 @@ export class Armadilhas {
   tenta(r, p) { const d = Math.hypot(p.pos.x - r.p.x, p.pos.z - r.p.z); if (d < R_REDE && r.p.y < p.pos.y + 1.75 && r.p.y > p.pos.y - 0.5) this.pega(r, r.est === 'voa' ? 3.1 : 3.3, 6); }
   caiu(r, D) { this.apaga(r.marca); r.marca = null; if (this.pertoDasEstacas(r.p, 9.5) && this.fase.cama.t < 3) return this.paraEstacas(r); r.est = 'chao'; r.t = 0; r.agua = r.ate.y < 0.12; if (r.agua) { this.lago.anel(r.p.x, r.p.z, this.U.uTempo.value, 1.3); this.part.solta('gota', r.p, 12, { sobe: 2.6, espalha: 2 }); } else this.part.solta('po', r.p, 8, { espalha: 2.2 }); }
   cacador(t, dt, p, vivo, D) {
-    const h = this.h, P = POSTOS[h.posto]; h.t -= dt; this.mix.update(dt); const dx = p.pos.x - h.p.x, dz = p.pos.z - h.p.z, l = Math.hypot(dx, dz), perto = this.pertoDasEstacas(p.pos, 9.5);
-    if (h.posto === 0 && this.fase.pontos[2].aceso && l > 14) { D.risca('fumaca', this.v.copy(h.p).setY(h.p.y + 1), 10, { espalha: 2.4, vida: 0.6, tam: 0.5 }); h.posto = 1; h.p.copy(POSTOS[1].p); h.p.y = this.tiro(V(h.p.x, h.p.y + 1.5, h.p.z), V(0, -1, 0), 6)?.point.y ?? h.p.y; h.g.position.copy(h.p); h.est = 'olha'; h.t = 2.6; this.toca('Parado', 0); }
+    const h = this.h, P = POSTO; h.t -= dt; this.mix.update(dt); const dx = p.pos.x - h.p.x, dz = p.pos.z - h.p.z, l = Math.hypot(dx, dz), perto = this.pertoDasEstacas(p.pos, 9.5);
     // pisao: cair em cima do cacador vale como mola e o deixa tonto
     if (vivo && l < 1.05 && p.vel.y < -1 && p.pos.y > h.p.y + 1.3 && p.pos.y < h.p.y + 2.6) { p.salta(11); if (h.est !== 'tonto') this.tonteia(); } else if (l < 0.75 && Math.abs(p.pos.y - h.p.y) < 1.8 && l > 0.01) { p.pos.x += (dx / l) * (0.75 - l); p.pos.z += (dz / l) * (0.75 - l); }
     if (h.est === 'tonto') { if (Math.random() < dt * 5) D.risca('estrela', this.v.copy(h.p).setY(h.p.y + 2.35), 1, { espalha: 2, sobe: 0.6, vida: 0.7, tam: 0.17 }); if (h.t <= 0) { h.est = 'olha'; h.t = 1.6; this.toca('Parado'); } return; }

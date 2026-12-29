@@ -4,26 +4,27 @@ import * as THREE from 'three';
 import { pedraDesenhada, contorna } from '../render/contorno.js';
 import { CAMADA } from '../render/pipeline.js';
 import { reduz } from '../render/leve.js';
+import { TOM_PEDRA } from '../mundo/rochedos.js';
 
 const V = (...a) => new THREE.Vector3(...a), { smoothstep, clamp, lerp } = THREE.MathUtils, Y = V(0, 1, 0), O = new THREE.Object3D();
 // x, z, piso, raio que dispara, peca (4 ou 5), escala
-const ESTALACTITES = [[0.5, -0.6, 1.0, 1.35, 4, 6.4], [21.6, -41.6, 3.6, 1.7, 5, 6.2], [20.3, -29.4, 2.2, 1.9, 4, 7], [29.8, -61.4, 1.7, 1.8, 5, 6.2], [51.4, -51.4, 2.1, 1.9, 4, 7], [40.6, -56.6, 0.4, 2.0, 5, 7.4]];
-// x, z, piso, periodo, fase, peca, escala
-const BLOCOS = [[0.5, 2.15, 0, 4.2, 0.4, 3, 1.45], [24.9, -44.2, 2.2, 3.9, 2.1, 4, 1.5], [35.4, -51.9, 0.4, 4.4, 0, 3, 1.6], [37.6, -54.2, 0.4, 4.4, 1.5, 4, 1.65]];
+const ESTALACTITES = [[0.5, -0.6, 1.0, 1.35, 4, 6.4], [21.6, -41.6, 3.6, 1.7, 5, 6.2], [20.3, -29.4, 2.2, 1.9, 4, 7]];
+// x, z, piso, periodo, fase, escala
+const BLOCOS = [[0.5, 2.15, 0, 4.2, 0.4, 1.45], [24.9, -44.2, 2.2, 3.9, 2.1, 1.5]];
 const CACOS = 56, VOLTA = 6.5;
 
 export class Rochas {
-  constructor(arma, { pedras, formacao }) {
+  constructor(arma, { rochedo, formacao }) {
     this.arma = arma; const { cena, tiro } = arma, objeto = (geo, mat, s) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(s); m.layers.enable(CAMADA.SOMBRA); m.name = 'rochas'; cena.add(m); contorna(m); arma.movel.push(m); return m; }, teto = (x, z, y) => tiro(V(x, y + 1.6, z), Y, 20)?.point.y ?? y + 6;
-    const mP = pedraDesenhada(pedras.mat), mF = pedraDesenhada(formacao.mat); this.v = V(); this.c = V();
+    const mP = pedraDesenhada(rochedo.mat, TOM_PEDRA), inteira = { geo: reduz(rochedo.pecas[0].geo, 2000, { erro: 0.2 }), tam: rochedo.pecas[0].tam }, mF = pedraDesenhada(formacao.mat, 0x8f9a86); this.v = V(); this.c = V();
     this.l = [...ESTALACTITES.map(([x, z, y, r, k, s]) => { const h = formacao.pecas[k].tam.y * s, yt = teto(x, z, y); return { ponta: true, x, z, y, r, h, m: objeto(formacao.pecas[k].geo, mF, s), s, casa: yt - h + 0.22, est: 'presa', t: Math.random() * 2, farelo: 1 + Math.random() * 2, raio: 0.62 }; }),
-      ...BLOCOS.map(([x, z, y, per, f, k, s]) => { const h = pedras.pecas[k].tam.y * s, yt = teto(x, z, y); return { ponta: false, x, z, y, per, h, m: objeto(pedras.pecas[k].geo, mP, s), s, casa: yt - h * 0.62, est: 'presa', t: f, farelo: 9, raio: 0.6 * s * 0.72 }; })];
+      ...BLOCOS.map(([x, z, y, per, f, s]) => { const h = inteira.tam.y * s, yt = teto(x, z, y); return { ponta: false, x, z, y, per, h, m: objeto(inteira.geo, mP, s), s, casa: yt - h * 0.62, est: 'presa', t: f, farelo: 9, raio: 0.6 * s * 0.72 }; })];
     for (const r of this.l) { r.p = V(r.x, r.casa, r.z); r.v = 0; r.gx = r.gz = 0; r.marca = null; r.m.rotation.y = r.x * 2.3; r.g0 = r.m.rotation.y; }
-    const g = reduz(pedras.pecas[4].geo, 130, { erro: 0.3 }); this.cacos = new THREE.InstancedMesh(g, mP, CACOS); this.cacos.frustumCulled = false; this.cacos.name = 'rochas'; this.cacos.layers.enable(CAMADA.SOMBRA); cena.add(this.cacos); contorna(this.cacos); this.q = Array.from({ length: CACOS }, () => ({ t: 9, p: V(), v: V(), g: V(), w: V(), s: 0, y: 0 })); this.iq = 0; O.scale.setScalar(0); O.updateMatrix(); for (let i = 0; i < CACOS; i++) this.cacos.setMatrixAt(i, O.matrix); this.vivos = 0;
+    const g = reduz(rochedo.pecas[0].geo, 130, { erro: 0.4 }); this.cacos = new THREE.InstancedMesh(g, mP, CACOS); this.cacos.frustumCulled = false; this.cacos.name = 'rochas'; this.cacos.layers.enable(CAMADA.SOMBRA); cena.add(this.cacos); contorna(this.cacos); this.q = Array.from({ length: CACOS }, () => ({ t: 9, p: V(), v: V(), g: V(), w: V(), s: 0, y: 0 })); this.iq = 0; O.scale.setScalar(0); O.updateMatrix(); for (let i = 0; i < CACOS; i++) this.cacos.setMatrixAt(i, O.matrix); this.vivos = 0;
   }
   *noAr() { for (const r of this.l) if (r.est === 'cai') { this.c.copy(r.p); this.c.y += r.h * 0.45; yield [r, this.c]; } }
   estilhaca(r, y, vx = 0, vz = 0) { for (let i = 0; i < 11; i++) { const q = this.q[this.iq++ % CACOS], a = Math.random() * 6.283, f = 1.4 + Math.random() * 2.8; q.t = 0; q.p.set(r.p.x + Math.cos(a) * 0.3, r.p.y + Math.random() * r.h * 0.6 + 0.1, r.p.z + Math.sin(a) * 0.3); q.v.set(Math.cos(a) * f + vx, 1.5 + Math.random() * 3.4, Math.sin(a) * f + vz); q.g.set(a, a * 2, a * 3); q.w.set(Math.random() * 12 - 6, Math.random() * 12 - 6, Math.random() * 12 - 6); q.s = 0.22 + Math.random() * 0.36; q.y = y; } this.vivos = 1.7; }
-  quebra(r, y, jogo, vx, vz) { const A = this.arma; A.apaga(r.marca); r.marca = null; this.estilhaca(r, y, vx, vz); A.part.solta('po', this.v.set(r.p.x, Math.max(y, r.p.y) + 0.15, r.p.z), 16, { espalha: 2.6, sobe: 1.4 }); r.m.visible = false; r.est = 'foi'; r.t = 0; const d = Math.hypot(jogo.pato.pos.x - r.x, jogo.pato.pos.z - r.z); if (d < 13) { jogo.treme(0.75 * (1 - d / 16)); if (d < 6) jogo.vibra(0.5, 120); } }
+  quebra(r, y, jogo, vx, vz) { const A = this.arma; A.apaga(r.marca); r.marca = null; this.estilhaca(r, y, vx, vz); A.part.solta('po', this.v.set(r.p.x, Math.max(y, r.p.y) + 0.15, r.p.z), 16, { espalha: 2.6, sobe: 1.4 }); r.m.visible = false; r.est = 'foi'; r.t = 0; A.mapa.sopro?.(r.x, y, r.z, 2.4, 9); const d = Math.hypot(jogo.pato.pos.x - r.x, jogo.pato.pos.z - r.z); if (d < 13) { jogo.treme(0.75 * (1 - d / 16)); if (d < 6) jogo.vibra(0.5, 120); } }
   passo(t, dt, p, vivo, D, jogo) {
     const A = this.arma, part = A.part;
     for (const r of this.l) {

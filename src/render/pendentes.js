@@ -50,7 +50,11 @@ const INDIRETA = /* glsl */ `
 #include <lights_fragment_maps>
 #endif
 #ifdef CAVERNA
-  { vec3 gi=rebatida(gP,normalize((vec4(geometryNormal,0.)*viewMatrix).xyz))*uGI+uFundo; irradiance=gi;
+  { vec3 gi=rebatida(gP
+#ifdef GI_FORA
+    +gNg*GI_FORA
+#endif
+    ,normalize((vec4(geometryNormal,0.)*viewMatrix).xyz))*uGI+uFundo; irradiance=gi;
 #ifdef COM_GI
     radiance=gi*.30; // a pedra nao consulta o mapa de ambiente: usa a luz rebatida
 #else

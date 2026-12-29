@@ -1,12 +1,21 @@
 // Materiais do mundo: MeshStandardMaterial do three com a superficie trocada pelo ruido procedural da Forja.
-// modos: 'terreno' (areia + grama + rocha), 'rocha' e 'caverna' (triplanar no mundo), 'uv' (madeira, usa a UV do modelo), 'metal' (ferro, aco, ouro e esmalte, triplanar)
+// modos: 'terreno' (areia + grama + rocha), 'rocha' e 'caverna' (a parede enviada, triplanar no mundo), 'uv' (madeira, usa a UV do modelo), 'metal' (ferro, aco, ouro e esmalte, triplanar)
 import * as THREE from 'three';
 import { acende } from './pendentes.js';
 
 export const U = { // uniforms compartilhados por todos os materiais
   uTempo: { value: 0 }, uNormal: { value: 1 }, uRMin: { value: 0.4 }, uRMax: { value: 1 }, uRLig: { value: 1 }, uMolhado: { value: 0.7 }, uOcl: { value: 1 }, uEsc: { value: 1 },
-  tGeral: { value: null }, uVento: { value: new THREE.Vector2(1, 0.35) }, uSolDir: { value: new THREE.Vector3(0, 1, 0) }, uSolCor: { value: new THREE.Color(1, 1, 1) }, uPato: { value: new THREE.Vector3() },
+  tGeral: { value: null }, uVento: { value: new THREE.Vector2(1, 0.35) }, uSolDir: { value: new THREE.Vector3(0, 1, 0) }, uSolCor: { value: new THREE.Color(1, 1, 1) }, uPato: { value: new THREE.Vector3() }, tGramaC: { value: null },
 };
+// a parede enviada, costurada num ladrilho que repete (blender/parede_1_assa.mjs)
+const BASE = import.meta.env.BASE_URL, carregador = new THREE.TextureLoader(), ladrilho = (n) => { let ok; const p = new Promise((f, e) => { ok = carregador.load(`${BASE}texturas/${n}.webp`, f, undefined, e); }); ok.wrapS = ok.wrapT = THREE.RepeatWrapping; ok.anisotropy = 4; return [ok, p]; };
+const [PAREDE_C, p1] = ladrilho('parede_cor'), [PAREDE_N, p2] = ladrilho('parede_nrm'); export const prontaParede = Promise.all([p1, p2]);
+// chao de relva: uma cor so, sem mancha, com a borda macia. Vale para a caverna e para o topo das pedras; a grama de verdade (mundo/relva.js) nasce em cima
+export const GLSL_RELVA = /* glsl */ `
+uniform sampler2D tGramaC;
+float relvaEm(vec3 P,vec3 N,out vec3 c){ vec2 p=P.xz,dx=dFdx(p),dy=dFdy(p); mat2 g2=mat2(.8,.6,-.6,.8)*.27; vec4 m=texture2D(tGeral,p*.19+P.y*.07); float gr=texture2D(tGeral,p.yx*.041).r; c=vec3(0.);
+  float k=smoothstep(.62,.82,N.y+(m.r-.5)*.30+(m.g-.5)*.18)*smoothstep(.02,.22,P.y+(m.g-.5)*.16); if(k<.004) return 0.;
+  vec3 a=textureGrad(tGramaC,p*.42,dx*.42,dy*.42).rgb,b=textureGrad(tGramaC,g2*p+.37,g2*dx,g2*dy).rgb; c=mix(a*a,b*b,.5)*mix(.42,.60,smoothstep(.3,.7,gr))*vec3(.95,1.,1.6); return k; }`;
 
 const PARS_F = /* glsl */ `
 varying vec3 vMundo; varying vec3 vMundoN; varying float vAO; varying vec3 vTom;
@@ -32,6 +41,18 @@ float curva(vec3 N){ return length(fwidth(N))/max(length(fwidth(vMundo)),1e-4); 
 // luz em degraus suaves, como tinta: mexe no quanto ilumina, nao na cor
 vec3 degraus(vec3 luz,vec3 cor){ float k=dot(luz,vec3(.3,.59,.11))/(dot(cor,vec3(.3,.59,.11))+.015); if(k<1e-4) return luz; float e=log2(k)*1.15,f=floor(e),q=exp2((f+smoothstep(.30,.70,e-f))/1.15); return luz*mix(1.,q/k,.72); }
 `;
+const PAREDE_F = /* glsl */ `
+// o paredao de saida e diagonal: la os eixos da textura giram com ele, senao a emenda das duas projecoes cairia bem no meio
+Sup parede(vec3 p,vec3 N){
+  vec3 q=p/8.8,c=vec3(0.),nn=vec3(0.),dx=dFdx(q),dy=dFdy(q),t; float ao=0.; mat2 G=mat2(1.); vec2 o=mat2(.786,.618,-.618,.786)*(p.xz-vec2(15.9,-37.)); if(abs(o.x)<2.4&&abs(o.y)<5.2){ G=mat2(.786,.618,-.618,.786); q.xz=o/8.8; dx.xz=G*dx.xz; dy.xz=G*dy.xz; N.xz=G*N.xz; }
+  vec3 w=pow(abs(N),vec3(5.)); w/=w.x+w.y+w.z;
+  if(w.x>.02){ t=textureGrad(tParN,q.zy,dx.zy,dy.zy).rgb; c+=lin(textureGrad(tParC,q.zy,dx.zy,dy.zy).rgb)*w.x; ao+=t.b*w.x; t=nrm(vec4(t,1.)); nn+=w.x*vec3(N.x,N.y+t.y,N.z+t.x); }
+  if(w.z>.02){ t=textureGrad(tParN,q.xy,dx.xy,dy.xy).rgb; c+=lin(textureGrad(tParC,q.xy,dx.xy,dy.xy).rgb)*w.z; ao+=t.b*w.z; t=nrm(vec4(t,1.)); nn+=w.z*vec3(N.x+t.x,N.y+t.y,N.z); }
+  if(w.y>.02){ t=textureGrad(tParN,q.xz,dx.xz,dy.xz).rgb; c+=lin(textureGrad(tParC,q.xz,dx.xz,dy.xz).rgb)*w.y; ao+=t.b*w.y; t=nrm(vec4(t,1.)); nn+=w.y*vec3(N.x+t.x,N.y,N.z+t.y); }
+  nn.xz=nn.xz*G; return Sup(c,normalize(nn),.86,ao);
+}
+${GLSL_RELVA}
+`, parsF = (cav) => PARS_F + (cav ? PAREDE_F : '');
 const PARS_V = /* glsl */ `
 varying vec3 vMundo; varying vec3 vMundoN; varying float vAO; varying vec3 vTom; attribute float ao;
 #ifdef COM_TOM
@@ -76,13 +97,12 @@ const CORPO = {
     float topo=smoothstep(.72,.93,N.y+(mac.r-.5)*.3); s.cor=mix(s.cor,vec3(.80,.50,.27)*(.75+.5*mac.g),topo*.55); s.r=mix(s.r,.92,topo*.5);
     gMolhado=(1.-smoothstep(.05,.55,vMundo.y+(mac.g-.5)*.4))*uMolhado; s.cor*=mix(1.,.55,gMolhado); s.r=mix(s.r,.18,gMolhado*.85);`,
   caverna: /* glsl */ `
-    vec3 N=normalize(vMundoN); vec4 mac=texture2D(tGeral,vMundo.xz*.019+vMundo.y*vec2(.015,.011)),mac2=texture2D(tGeral,vMundo.zx*.061+vMundo.y*vec2(.043,.037)); Sup s=triplanar(tCavC,tCavN,vMundo+vec3(0.,(mac.r-.5)*1.2,0.),N,.17*uEsc);
-    s.cor*=mix(vec3(.62,.86,.86),vec3(1.16,1.10,.80),smoothstep(.3,.7,mac.g)); s.cor*=mix(.74,1.10,smoothstep(-1.,4.5,vMundo.y+mac2.r*2.)); // mais escuro embaixo, como sombra pintada
-    // musgo: cobre o que olha para cima, com a borda recortada e uma linha escura embaixo dela
-    float mu=N.y+(mac2.r-.5)*.55+(mac2.g-.5)*.35,musgo=smoothstep(.70,.76,mu)*smoothstep(-.02,.12,vMundo.y),orla=smoothstep(.58,.69,mu)*(1.-musgo)*smoothstep(-.02,.12,vMundo.y); vec4 tu=texture2D(tGeral,vMundo.xz*.33+vMundo.y*.2); float tufo=smoothstep(.40,.62,tu.g)*.5+smoothstep(.52,.60,texture2D(tGeral,vMundo.zx*.71).r)*.5;
-    float trilha=smoothstep(.44,.60,mac2.g+(mac.r-.5)*.8)*smoothstep(1.6,.9,vMundo.y); vec3 verde=mix(vec3(.050,.135,.050),vec3(.190,.330,.075),tufo); verde=mix(verde,vec3(.115,.115,.080)*(.8+.5*tufo),trilha*.75); s.cor*=1.-.45*orla; s.cor=mix(s.cor,verde,musgo*.94); s.r=mix(s.r,.95,musgo); s.n=normalize(mix(s.n,N+vec3(tu.r-.5,0.,tu.g-.5)*.55,musgo*.85)); s.ao=mix(s.ao,1.,musgo*.5);
-    float fio=smoothstep(.62,.72,texture2D(tGeral,vec2(dot(vMundo.xz,vec2(.17,.13)),vMundo.y*.010)).g+(mac.r-.5)*.25)*(1.-musgo)*step(N.y,.6); s.cor=mix(s.cor,vec3(.045,.120,.085),fio*.55); // limo escorrido na parede
-    gMolhado=max(1.-smoothstep(.02,.30,vMundo.y+(mac2.g-.5)*.24),fio*.7)*uMolhado; float fundo=smoothstep(.0,-.4,vMundo.y); s.cor*=mix(1.,.42,gMolhado); s.r=mix(s.r,.16,gMolhado*(1.-fundo)*.9); s.n=normalize(mix(s.n,N,gMolhado*.4*(1.-fio*.6))); s.cor*=mix(vec3(1.),vec3(.40,.86,.70),fundo);`,
+    // a parede enviada, na mesma projecao em que o relevo dela foi esculpido na malha
+    vec3 N=normalize(vMundoN); vec4 mac=texture2D(tGeral,vMundo.xz*.019+vMundo.y*vec2(.015,.011)),mac2=texture2D(tGeral,vMundo.zx*.061+vMundo.y*vec2(.043,.037)); Sup s=parede(vMundo,N);
+    s.cor=s.cor*.94+vec3(.010,.012,.010); s.cor*=mix(vec3(.46,.62,.54),vec3(.66,.72,.54),smoothstep(.28,.72,mac.g)); s.cor*=mix(.72,1.08,smoothstep(-1.,4.5,vMundo.y+mac2.r*2.)); // esverdeada, mais escura embaixo
+    float limo=smoothstep(.42,.80,texture2D(tGeral,vec2(dot(vMundo.xz,vec2(.17,.13)),vMundo.y*.010)).g+(mac.r-.5)*.3)*smoothstep(.75,.35,N.y); s.cor=mix(s.cor,s.cor*vec3(.52,.86,.62),limo*.7); // limo escorrido
+    gMolhado=max(1.-smoothstep(.0,.42,vMundo.y+(mac2.g-.5)*.24),limo*.55)*uMolhado; float fundo=smoothstep(.0,-.4,vMundo.y); s.cor*=mix(1.,.46,gMolhado); s.r=mix(s.r,.18,gMolhado*(1.-fundo)*.9); s.cor*=mix(vec3(1.),vec3(.40,.86,.70),fundo);
+    vec3 rv; float re=relvaEm(vMundo,N,rv); s.cor=mix(s.cor,rv,re); s.r=mix(s.r,.95,re); s.n=normalize(mix(s.n,N,re*.8)); s.ao=mix(s.ao,1.,re); gMolhado*=1.-re;`,
   metal: /* glsl */ `
     vec3 N=normalize(vMundoN); Sup s=triplanar(tFerC,tFerN,vMundo+vec3(.31,.17,.05),N,.95); float gasto=smoothstep(9.,42.,curva(N)); float fe=smoothstep(.58,.84,s.r);
     #if METAL==0
@@ -112,13 +132,13 @@ const DEGRAUS = ' reflectedLight.directDiffuse=degraus(reflectedLight.directDiff
 function injeta(mat, modo, forja, extraV = '') {
   const t = forja.tex, tx = {
     terreno: { tAreiaC: t.areia.cor, tAreiaN: t.areia.nrm, tGramaC: t.grama.cor, tGramaN: t.grama.nrm, tRochaC: t.rocha.cor, tRochaN: t.rocha.nrm },
-    rocha: { tRochaC: t.rocha.cor, tRochaN: t.rocha.nrm }, caverna: { tCavC: t.caverna.cor, tCavN: t.caverna.nrm }, uv: { tMadC: t.madeira.cor, tMadN: t.madeira.nrm }, metal: { tFerC: t.ferro.cor, tFerN: t.ferro.nrm },
+    rocha: { tRochaC: t.rocha.cor, tRochaN: t.rocha.nrm }, caverna: { tParC: PAREDE_C, tParN: PAREDE_N }, uv: { tMadC: t.madeira.cor, tMadN: t.madeira.nrm }, metal: { tFerC: t.ferro.cor, tFerN: t.ferro.nrm },
   }[modo];
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U); for (const k in tx) sh.uniforms[k] = { value: tx[k].texture };
+    Object.assign(sh.uniforms, U); for (const k in tx) sh.uniforms[k] = { value: tx[k].texture ?? tx[k] };
     const decl = Object.keys(tx).map((k) => `uniform sampler2D ${k};`).join('');
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${PARS_V}\nuniform float uTempo;`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${extraV}`).replace('#include <project_vertex>', `#include <project_vertex>\n${MUNDO_V}`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n#if defined(GASTA)||defined(METAL)||defined(LISA)\n#define COR_TOM vec3(1.)\n#else\n#define COR_TOM vTom\n#endif\n${decl}\n${PARS_F}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n#if defined(GASTA)||defined(METAL)||defined(LISA)\n#define COR_TOM vec3(1.)\n#else\n#define COR_TOM vTom\n#endif\n${decl}\n${parsF(modo === 'caverna')}`)
       .replace('#include <map_fragment>', `${CORPO[modo]}\n diffuseColor.rgb*=s.cor*(COR_TOM); gN=s.n; gR=mix(.8,mix(uRMin,uRMax,s.r),uRLig); gR=mix(gR,min(gR,s.r),gMolhado); gAO=mix(1.,s.ao*vAO,uOcl);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);')
       .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);')
@@ -131,16 +151,16 @@ function injeta(mat, modo, forja, extraV = '') {
 
 // Cobre com a pedra da caverna so a parte de um modelo pronto que a mascara (GLSL, 0 a 1) escolher; o resto fica com a textura dele.
 function vestePedra(sh, forja, mascara) {
-  Object.assign(sh.uniforms, U, { tCavC: { value: forja.tex.caverna.cor.texture }, tCavN: { value: forja.tex.caverna.nrm.texture } });
+  Object.assign(sh.uniforms, U, { tParC: { value: PAREDE_C }, tParN: { value: PAREDE_N } });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${PARS_V}`).replace('#include <project_vertex>', `#include <project_vertex>\n${MUNDO_V}`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tCavC; uniform sampler2D tCavN;\n${PARS_F}`)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tParC; uniform sampler2D tParN;\n${parsF(true)}`)
     .replace('#include <map_fragment>', `#include <map_fragment>\nfloat mPedra=${mascara}; { ${CORPO.caverna}\n diffuseColor.rgb=mix(diffuseColor.rgb,s.cor,mPedra); gN=s.n; gR=mix(.8,mix(uRMin,uRMax,s.r),uRLig); gR=mix(gR,min(gR,s.r),gMolhado); }`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,clamp(gR,.05,1.),mPedra);')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,(viewMatrix*vec4(gN,0.)).xyz,mPedra));').replace('#include <aomap_fragment>', DEGRAUS);
 }
 
 export function criaMateriais(forja) {
-  U.tGeral.value = forja.geral.texture;
+  U.tGeral.value = forja.geral.texture; U.tGramaC.value = forja.tex.grama.cor.texture;
   const base = (o = {}) => new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, ...o });
   const uv = (o) => { const m = base(o); m.defines = { ...m.defines, USE_UV: '', COM_TOM: '' }; return m; };
   const velha = (d, na = true) => { const m = uv(); Object.assign(m.defines, d); return na ? acende(injeta(m, 'uv', forja)) : injeta(m, 'uv', forja); }, metal = (k) => { const m = base({ metalness: 1 }); m.defines = { ...m.defines, COM_TOM: '', METAL: k }; return acende(injeta(m, 'metal', forja)); };

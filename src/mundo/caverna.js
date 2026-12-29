@@ -7,7 +7,9 @@ import { acendeVidro, chama, ganchos, BRASA } from './lanternas.js';
 import { criaMina } from './mina.js';
 import { criaFase, corrente, ROTA, ESTACAS, VITORIAS } from './fase.js';
 import { criaEnfeites } from './enfeites.js';
-import { pedraDesenhada, contorna } from '../render/contorno.js';
+import { criaRochedos } from './rochedos.js';
+import { criaRelva } from './relva.js';
+import { prontaParede } from '../render/materiais.js';
 import { criaPendentes, criaVitorias, criaBrilhos, criaVagalumes } from './flora.js';
 import { Armadilhas } from '../jogo/armadilhas.js';
 import { prontoLeve } from '../render/leve.js';
@@ -25,9 +27,11 @@ async function le() {
 }
 
 export async function criaCaverna({ r, cfg, U, mats, avisa }) {
-  await avisa(0.3, 'Descendo na caverna…'); await prontoLeve; const [d, pedras, pend, lant, minaG, carro, cipo, vitoria, rede, corda, fardo, formacao, placa, barril, poste, muro, piso, cogumelo, ouro, cacador] = await Promise.all([le(), modelo('pedras'), cru('pendentes'), modelo('lanternas'), cru('mina'), modelo('carrinho'), modelo('cipo'), modelo('vitoria'), modelo('rede'), modelo('corda'), modelo('fardo'), modelo('formacao'), modelo('placa'), modelo('barril'), modelo('poste'), modelo('muro'), modelo('piso'), modelo('cogumelo'), modelo('ouro'), cru('cacador'), modelo('portal')]);
+  await avisa(0.3, 'Descendo na caverna…'); await Promise.all([prontoLeve, prontaParede]); const [d, rochedo, pend, lant, minaG, carro, cipo, vitoria, rede, corda, fardo, formacao, placa, barril, poste, muro, cogumelo, ouro, cacador] = await Promise.all([le(), modelo('rochedo'), cru('pendentes'), modelo('lanternas'), cru('mina'), modelo('carrinho'), modelo('cipo'), modelo('vitoria'), modelo('rede'), modelo('corda'), modelo('fardo'), modelo('formacao'), modelo('placa'), modelo('barril'), modelo('poste'), modelo('muro'), modelo('cogumelo'), modelo('ouro'), cru('cacador'), modelo('portal')]);
   const cena = new THREE.Scene(), rocha = mats.caverna, rnd = sorteio(17); for (const g of d.geos) { const m = new THREE.Mesh(g, rocha); m.name = 'rocha'; FX.forEach((c) => m.layers.enable(c)); cena.add(m); }
-  const bruta = new MeshBVH(colisao(d.geos), { maxLeafSize: 8 }), raio = new THREE.Ray(), tiro = (o, dir, max = 60) => { raio.origin.copy(o); raio.direction.copy(dir); const h = bruta.raycastFirst(raio, THREE.DoubleSide); return h && h.distance < max ? h : null; }, LADOS = Array.from({ length: 8 }, (_, k) => V(Math.cos(k * 0.785), 0, Math.sin(k * 0.785))), BAIXO = V(0, -1, 0), CIMA = V(0, 1, 0), chao = (x, z, y = 2) => { const h = tiro(V(x, y, z), BAIXO); return h ? { y: h.point.y, n: h.face.normal.clone().multiplyScalar(h.face.normal.y < 0 ? -1 : 1) } : null; };
+  let bruta = new MeshBVH(colisao(d.geos), { maxLeafSize: 8 }); const raio = new THREE.Ray(), tiro = (o, dir, max = 60) => { raio.origin.copy(o); raio.direction.copy(dir); const h = bruta.raycastFirst(raio, THREE.DoubleSide); return h && h.distance < max ? h : null; }, LADOS = Array.from({ length: 8 }, (_, k) => V(Math.cos(k * 0.785), 0, Math.sin(k * 0.785))), BAIXO = V(0, -1, 0), CIMA = V(0, 1, 0), chao = (x, z, y = 2) => { const h = tiro(V(x, y, z), BAIXO); return h ? { y: h.point.y, n: h.face.normal.clone().multiplyScalar(h.face.normal.y < 0 ? -1 : 1) } : null; };
+  // as pedras do caminho entram na rocha: agua, plantas e raios ja contam com elas
+  const pedras = criaRochedos(cena, rochedo, { d, tiro, camadas: FX }); bruta = new MeshBVH(colisao([...d.geos, ...pedras.geos]), { maxLeafSize: 8 });
   await avisa(0.5, 'Pendurando os pendentes…');
 
   // ---------- agua: fundura medida na propria rocha ----------
@@ -41,16 +45,10 @@ export async function criaCaverna({ r, cfg, U, mats, avisa }) {
   const lago = new Lago(r, cfg, U, { mapa: tx, escala: new THREE.Vector4(1 / (d.max[0] - x0), 1 / (d.max[2] - z0), -x0 / (d.max[0] - x0), -z0 / (d.max[2] - z0)), geo: gA, caverna: true }); cena.add(lago.malha);
   const pocas = []; { const v = new Uint8Array(NX * NZ); for (let q = 0; q < H.length; q++) { if (v[q] || H[q] >= -0.02) continue; const b = new THREE.Box3(), p = [q]; v[q] = 1; while (p.length) { const e = p.pop(); b.expandByPoint(V(x0 + ((e % NX) + 0.5) * sx, 0, z0 + (Math.floor(e / NX) + 0.5) * sz)); for (const k of [e - 1, e + 1, e - NX, e + NX]) if (k >= 0 && k < H.length && !v[k] && H[k] < -0.02) { v[k] = 1; p.push(k); } } b.expandByVector(V(0.3, 0.05, 0.3)); if (b.max.x - b.min.x > 1) pocas.push(b); } }
 
-  // ---------- pedras enviadas: so no salao do portal, encostadas nas paredes ----------
-  const P = pedras.pecas, lista = [], PX = 44.5, PZ = -60.5, postas = [], [cx, cz, rx, rz] = [40, -56, 13.6, 13.2]; for (let i = 0, n = 0; i < 700 && n < 15; i++) {
-    const a = rnd() * 6.283, q = 0.62 + rnd() * 0.4, x = cx + Math.cos(a) * rx * q, z = cz + Math.sin(a) * rz * q, c = chao(x, z, 1.7); if (!c || c.y < 0.1 || c.y > 0.95 || c.n.y < 0.86 || Math.hypot(x - PX, z - PZ) < 7.4) continue;
-    let par = 9; const o = V(x, c.y + 0.7, z); for (let k = 0; k < 10; k++) par = Math.min(par, tiro(o, V(Math.cos(k * 0.628), 0, Math.sin(k * 0.628)), 6)?.distance ?? 9); if (par > 2.1 || par < 0.25) continue; const k = Math.floor(rnd() * P.length), s = 0.7 + rnd() * 0.75, raioP = (Math.max(P[k].tam.x, P[k].tam.z) * s) / 2; if (raioP > par + 0.9 || postas.some(([e, f, g]) => Math.hypot(e - x, f - z) < (g + raioP) * 0.86)) continue; postas.push([x, z, raioP]); lista.push({ k, x, z, y: c.y - 0.07 * P[k].tam.y * s, a: rnd() * 6.28, s, n: c.n.lerp(CIMA, 0.5).normalize() }); n++; }
-  const mP = espalha(cena, P, pedraDesenhada(pedras.mat), lista, { camadas: FX, nome: 'pedras' }); mP.forEach((m) => contorna(m));
-
   const mina = criaMina(cena, { glb: minaG, carro, camadas: FX, mats, chao });
 
   // ---------- portal no fundo do salao ----------
-  const portal = await criaPortal(cena, U, { x: PX, y: -0.52, z: PZ, giro: 0.712, destino: 'oasis', veste: acende, camadas: FX });
+  const portal = await criaPortal(cena, U, { x: 44.5, y: -0.52, z: -60.5, giro: 0.712, destino: 'oasis', veste: acende, camadas: FX });
 
   // ---------- pendentes: as lanternas enviadas, cada uma presa por corda no teto ----------
   const lum = new Luminarias(r, d), PECA = [12, 10, 1, 2, 7, 9, -1, 11, 4, 14, 6, 8, 3, 0, 13], M = new THREE.Matrix4(), UM = V(1, 1, 1), QR = new THREE.Quaternion(), pecas = [], fios = [], RODA = 1.35; // qual peca do conjunto vai em cada ponto de luz
@@ -71,8 +69,8 @@ export async function criaCaverna({ r, cfg, U, mats, avisa }) {
 
   // ---------- a fase: lajes, estacas, pontos salvos, plantas e armadilhas ----------
   const part = new Particulas(cena, cfg, U, { caverna: true, lum }), fios2 = new Cordas(cena, 96, matFio);
-  const fase = criaFase(cena, { U, mats, tiro, lago, part, cordas: fios2, rede, poste, piso, camadas: FX }), forca = (x, z) => corrente(x, z, cr).length();
-  const enf = criaEnfeites(cena, U, { tiro, chao, fundo, d, camadas: FX, bicos: BICOS, modelos: { placa, barril, poste, muro, piso, cogumelo, formacao } }), luzPoste = lum.l.find((l) => l.fixo); pecas.push({ l: luzPoste, brasa: enf.brasa, forca: 1 });
+  const fase = criaFase(cena, { U, mats, tiro, lago, part, cordas: fios2, rede, poste, rochedo, camadas: FX }), forca = (x, z) => corrente(x, z, cr).length();
+  const enf = criaEnfeites(cena, U, { tiro, chao, fundo, d, camadas: FX, bicos: BICOS, modelos: { placa, barril, poste, muro, cogumelo, formacao } }), luzPoste = lum.l.find((l) => l.fixo); pecas.push({ l: luzPoste, brasa: enf.brasa, forca: 1 });
   const cabe = (x, z) => !tiro(V(x, 0.05, z), CIMA, 2.3) && LADOS.every((l) => !tiro(V(x, 0.45, z), l, 0.75) && !tiro(V(x, 1.1, z), l, 0.75)); // o pato em pe na folha nao encosta na rocha
   const plantas = criaPendentes(cena, U, cipo, { tiro, lampadas: d.lampadas, rota: ROTA, d }), folhas = criaVitorias(cena, vitoria, { fixas: VITORIAS, fundo, forca, d, lago, part, cabe, longe: (x, z, r) => cabe(x, z) && fase.jangadas.every((j) => Math.hypot(j.m.position.x - x, j.m.position.z - z) > r + 1.5) && Math.hypot(ESTACAS.x - x, ESTACAS.z - z) > r + 2 && ROTA.every((q) => Math.hypot(q[0] - x, q[2] - z) > r + 1.2) && enf.livre(x, z, r) }), brilhos = criaBrilhos(cena, U, d.brilhos); criaVagalumes(cena, U, d.brilhos, part); fase.jangadas.push(...folhas.jangadas);
   const bicos = BICOS.map(([x, y, z]) => ({ p: V(x, y, z), viva: true, s: 1 })), ouros = criaBicos(cena, bicos, ouro, { veste: acende, luz: 0.13, camadas: [CAMADA.SOMBRA] });
@@ -80,22 +78,23 @@ export async function criaCaverna({ r, cfg, U, mats, avisa }) {
   // ---------- goteiras: saem do teto em cima da agua ----------
   const gotas = []; for (let i = 0; i < 900 && gotas.length < 70; i++) { const x = x0 + rnd() * (d.max[0] - x0), z = z0 + rnd() * (d.max[2] - z0); if (fundo(x, z) > -0.12) continue; const h = tiro(V(x, 0.1, z), CIMA); if (h) gotas.push({ x, z, y: h.point.y }); } const caindo = []; let tG = 1;
 
-  await avisa(0.7, 'Medindo as sombras…'); const cW = colisao([...d.geos, ...mP.map((m) => m.geometry), ...portal.geos, ...mina.geos, ...fase.geos, ...enf.geos]), bvh = new MeshBVH(cW, { maxLeafSize: 8 }); cena.environment = ambienteEscuro(r);
-  const postos = new MeshBVH(colisao([portal.geos[0], ...mina.geos, ...enf.paraCam, ...mP.map((m) => m.geometry)]), { maxLeafSize: 8 }), bvhCam = { raycastFirst(r_, lado) { const a = bruta.raycastFirst(r_, lado), b = postos.raycastFirst(r_, lado); return !a || (b && b.distance < a.distance) ? b : a; } }; // a camera para na pedra, nas rochas e no portal, mas passa pela madeira fina
-  const mapa = { bvh, bvhCam, jangadas: fase.jangadas, bicos, movel: [...fase.movel], fundo, corrente, portal, chao: (x, z, y = 1.7) => chao(x, z, y)?.y ?? 0.4 }, arma = new Armadilhas(cena, { U, tiro, fase, mapa, lago, part, cordas: fios2, rede, corda, fardo, pedras, formacao, cacador, linga: mats.corda({ color: 0xa9824e }) }); mapa.movel.push(...arma.movel); let jogo = null;
+  await avisa(0.7, 'Medindo as sombras…'); const cW = colisao([...d.geos, ...pedras.geos, ...portal.geos, ...mina.geos, ...fase.geos, ...enf.geos]), bvh = new MeshBVH(cW, { maxLeafSize: 8 }); cena.environment = ambienteEscuro(r);
+  const postos = new MeshBVH(colisao([portal.geos[0], ...mina.geos, ...enf.paraCam]), { maxLeafSize: 8 }), bvhCam = { raycastFirst(r_, lado) { const a = bruta.raycastFirst(r_, lado), b = postos.raycastFirst(r_, lado); return !a || (b && b.distance < a.distance) ? b : a; } }; // a camera para na pedra e no portal, mas passa pela madeira fina
+  const mapa = { bvh, bvhCam, jangadas: fase.jangadas, bicos, movel: [...fase.movel], fundo, corrente, portal, chao: (x, z, y = 1.7) => chao(x, z, y)?.y ?? 0.4 }, arma = new Armadilhas(cena, { U, tiro, fase, mapa, lago, part, cordas: fios2, rede, corda, fardo, rochedo, formacao, cacador, linga: mats.corda({ color: 0xa9824e }) }); mapa.movel.push(...arma.movel); let jogo = null, gritos = [];
+  const relva = criaRelva(cena, U, { r, bvh, fontes: [...d.geos.map((geo) => ({ geo })), ...pedras.geos.map((geo) => ({ geo })), ...fase.lajes.map((m) => ({ geo: m.geometry, dono: m }))] }); mapa.sopro = relva.sopro; mapa.grama = relva.tem;
   const FR = new THREE.Color();
   // o reflexo do rio so guarda pedra, lanterna, brilho, laje e pato: o resto nao se nota na agua e pesa
-  cena.traverse((m) => { if ((m.isMesh || m.isPoints) && /^(mina|portal|pedras|ponto salvo|poste|cama|bicos|armadilha|rochas|contorno|cordas|placa|barril|cogumelo|piso|muro|rede|marca|facho)/.test(m.name) && m.layers.isEnabled(0)) { m.layers.disable(0); m.layers.enable(CAMADA.SEM_REFLEXO); } });
+  cena.traverse((m) => { if ((m.isMesh || m.isPoints) && /^(mina|portal|pedras|ponto salvo|poste|cama|bicos|armadilha|rochas|contorno|cordas|placa|barril|cogumelo|muro|rede|marca|facho)/.test(m.name) && m.layers.isEnabled(0)) { m.layers.disable(0); m.layers.enable(CAMADA.SEM_REFLEXO); } });
   return {
     nome: 'caverna', cena, mapa, lago, part, lum, sol: null, pocas, claro: 0.62, inicio: { pos: V(1.5, 0.4, 6.1), giro: Math.PI, yaw: 0.12 }, volta: { pos: portal.frente.clone(), giro: portal.giroSaida }, festa: 'Todos os bicos de ouro da caverna! O portal espera no fundo do salão.', dicaVolta: 'De volta à caverna. Os bicos de ouro que faltam brilham no escuro.', dica: 'O chão é só o rio: pule de pedra em pedra. A correnteza traz você de volta.',
-    liga(j) { jogo = j; arma.liga(j); }, grito: (q) => arma.grito(q), alvos: () => arma.alvos(), sacode: (p) => arma.sacode(p), solto: (c) => arma.solto(c), capturou: () => arma.capturou(), arma, fase,
+    liga(j) { jogo = j; arma.liga(j); }, grito: (q) => { arma.grito(q); gritos.push(q); }, alvos: () => arma.alvos(), sacode: (p) => arma.sacode(p), solto: (c) => arma.solto(c), capturou: () => arma.capturou(), arma, fase, relva, pedras,
     nivel(N) { LU.uSuave.value = N.leve ? 0 : 1; lum.nSlots = N.slots; lum.tamanho(N.lampada, cena); },
     passo(t, dt, pos) {
-      lum.passo(t, dt, pos, cfg.pendentes); balanca(); portal.passo(t, dt, pos); ouros.passo(t, dt); fase.passo(t, dt, jogo); arma.passo(t, dt);
+      lum.passo(t, dt, pos, cfg.pendentes); balanca(); portal.passo(t, dt, pos); ouros.passo(t, dt); fase.passo(t, dt, jogo); arma.passo(t, dt); gritos = gritos.filter((q) => q.vivo); relva.passo(t, dt, jogo, gritos);
       tG -= dt; if (tG < 0 && cfg.particulas.ligado && cfg.particulas.goteiras > 0) { tG = (0.25 + Math.random() * 0.9) / cfg.particulas.goteiras; const p = gotas.filter((g) => (g.x - pos.x) ** 2 + (g.z - pos.z) ** 2 < 260), g = p[Math.floor(Math.random() * p.length)]; if (g) { const q = Math.sqrt((2 * g.y) / 9.5); part.solta('gota', { x: g.x, y: g.y - 0.1, z: g.z }, 1, { espalha: 0, sobe: 0, dura: q + 0.1, tam: 1.1 }); caindo.push([t + q, g]); } } while (caindo.length && caindo[0][0] < t) { const [, g] = caindo.shift(); lago.anel(g.x, g.z, t, 0.7); part.solta('gota', { x: g.x, y: 0.02, z: g.z }, 4, { espalha: 0.45, sobe: 1.5, tam: 0.7 }); }
     },
     luz(cam) { U.uSolCor.value.setRGB(0, 0, 0); const e = cfg.pendentes.escuro; LU.uFundo.value.copy(FR.set('#5fbf98')).multiplyScalar(e); cena.environmentIntensity = 0.7;
       const cp = cam.position; for (const m of plantas) { const k = m.userData.lugar.distanceToSquared(cp); m.visible = k < 1500; const n = m.userData.niveis; m.geometry = k < 70 ? n[0] : k < 330 ? n[1] : n[2]; } },
-    antes() { lum.desenha(cena); },
+    antes(cam, altura) { lum.desenha(cena); relva.antes(cam, altura); },
   };
 }

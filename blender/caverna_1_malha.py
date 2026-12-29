@@ -1,12 +1,12 @@
 # Caverna do comeco do jogo: rocha esculpida por campo de distancia (numpy + OpenVDB) e pendentes rusticos.
-# uso: blender -b --factory-startup -P caverna_1_malha.py -- PASTA_TEMP SAIDA.blend PENDENTES.glb [PREVIA.png]
+# uso: blender -b --factory-startup -P caverna_1_malha.py -- PASTA_TEMP SAIDA.blend PENDENTES.glb [PREVIA.png]     (o relevo das pedras, parede_relevo.f32, vem de parede_1_assa.mjs)
 # As medidas abaixo estao no eixo do jogo (x, altura, z); o Blender usa (x, -z, altura).
 import bpy, bmesh, sys, os, json, math, time
 import numpy as np, openvdb
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 A = sys.argv[sys.argv.index('--') + 1:]; TMP, BLEND, PEND = A[:3]; PREVIA = A[3] if len(A) > 3 else None
-t0 = time.time(); rng = np.random.default_rng(21); PASSO = .25
+t0 = time.time(); rng = np.random.default_rng(21); PASSO = .22
 MIN, MAX = np.array([-19., -4.5, -72.]), np.array([56., 15.5, 18.])
 
 # ---------- planta: salas (centro, raios), tuneis (pontos com raio), piso ----------
@@ -21,9 +21,11 @@ LAJES = [(-6.4, -3.6, 1.8, 1.8), (4.9, -12.6, 2.5, 1.45), (-.9, -17.8, 3.0, 1.45
 RESGATE = [(-6.6, -27.4, .42, 1.3), (13.4, -31.8, .42, 1.3), (.8, -38.4, .42, 1.2), (6.2, -17.4, .42, 1.2), (-4.2, -10.6, .42, 1.1)]  # rente a agua: quem cai sobe por aqui
 ROTA = [(.4, .45, 4.2), (.5, 1, -.6), (-6.2, 1.8, -3.6), (.2, 2.1, -7.2), (4.9, 2.5, -12.6), (-.9, 3, -17.8), (4.4, 2.9, -22.8), (-1.6, 2.3, -27.2), (-8.2, 2.4, -35.6), (-2.6, 3.2, -43.8), (5, 3, -41.8), (9.4, 2, -42), (14.6, 6.8, -39)]  # caminho certo: os dois sem pedra aqui (4.4 e 5.0) sao lajes penduradas por corda; o 9.4 sao as estacas
 PRATELEIRAS = [(-9.6, -36.4, 3.2, 2.8, 2.4), (-2.6, -44.0, 1.9, 2.0, 3.2), (20.5, -29.5, 3.0, 3.4, 2.2), (29.8, -61.5, 2.8, 2.2, 1.7), (51.5, -50.5, 2.4, 2.6, 2.1)]  # x, z, meio x, meio z, altura
-POCAS = [(36.2, -53.2, 2.7, .55), (46.2, -47.4, 1.9, .45)]  # x, z, raio, fundura
+POCAS = []  # x, z, raio, fundura (o salao do portal tem o chao limpo, so relva)
 SAIDA = (15.9, -37.0, .786, -.618, 6.8)  # paredao: ponto da beirada, direcao do tunel seco e altura
 LEITO = -2.7  # fundo do rio
+LADRILHO = 8.8  # quantos metros mede o ladrilho da parede (o mesmo numero em src/render/materiais.js)
+MIOLO = .34  # as pedras do caminho sao o modelo enviado (src/mundo/rochedos.js); aqui fica so o miolo, um pouco menor, para a colisao e a luz rebatida
 LAGO = (6.2, -31.6, 11.2, 8.6)
 # x, altura da luz, z, tipo, forca
 LAMPADAS = [(1.9, 3.7, 5.4, 'ferro', 1.0), (-6.0, 5.2, -3.6, 'lanterna', .85), (6.6, 4.4, -1.6, 'lanterna', .5), (-11.6, 2.9, 4.2, 'lanterna', .55), (4.4, 6.0, -12.2, 'ferro', .85), (-.4, 6.5, -17.6, 'ferro', .85),
@@ -78,10 +80,15 @@ for t in TUNEIS:
         d = np.array(q[:3]) - np.array(p[:3]); u, v, w = X - p[0], Y - p[1], Z - p[2]; h = np.clip((u * d[0] + v * d[1] + w * d[2]) / (d @ d), 0, 1); ar = smin(ar, np.sqrt((u - h * d[0]) ** 2 + (v - h * d[1]) ** 2 + (w - h * d[2]) ** 2) - (p[3] + (q[3] - p[3]) * h), 1.8)
 print('CAMPO', X.shape, round(time.time() - t0, 1), flush=True)
 m = np.abs(ar) < 3.2; P = np.stack([X[m], Y[m], Z[m]], 1); torto = P + .35 * np.stack([vn(P * .35, 30), vn(P * .35, 31), vn(P * .35, 32)], 1)
-parede = suave(.1, 2.0, P[:, 1]); ar[m] += (1.0 * fbm(P * .13, 40) + 1.05 * facetas(torto * np.array([1, .85, 1]), 3.1, 5) + .34 * facetas(torto, 1.35, 6)) * (.25 + .75 * parede); print('FACES', round(time.time() - t0, 1), flush=True)
+# o relevo das pedras da parede enviada, na mesma projecao em que o jogo pinta a textura: cada pedra pintada fica saltada de verdade
+TIJ = np.fromfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'parede_relevo.f32'), np.float32).reshape(256, 256); GR = np.stack([k[m] for k in np.gradient(ar)], 1); GR /= np.linalg.norm(GR, axis=1)[:, None] + 1e-6; W3 = np.abs(GR) ** 5; W3 /= W3.sum(1)[:, None] + 1e-9
+def tijolo(u, v):  # u para a direita, v para cima, em ladrilhos; mistura os quatro vizinhos
+    a, b = (u % 1) * 256 - .5, ((-v) % 1) * 256 - .5; i, j = np.floor(a).astype(int), np.floor(b).astype(int); f, g = a - i, b - j; T_ = lambda q, r: TIJ[r & 255, q & 255]; return (T_(i, j) * (1 - f) + T_(i + 1, j) * f) * (1 - g) + (T_(i, j + 1) * (1 - f) + T_(i + 1, j + 1) * f) * g
+Q = P / LADRILHO; relevo = (W3[:, 0] * tijolo(Q[:, 2], Q[:, 1]) + W3[:, 2] * tijolo(Q[:, 0], Q[:, 1]) + W3[:, 1] * tijolo(Q[:, 0], Q[:, 2])) * LADRILHO * .5 * 2.3; print('RELEVO', relevo.min(), relevo.max(), flush=True)
+parede = suave(.1, 2.0, P[:, 1]); ar[m] += (1.0 * fbm(P * .13, 40) + .62 * facetas(torto * np.array([1, .85, 1]), 3.4, 5)) * (.25 + .75 * parede) + relevo * (.4 + .6 * parede); print('FACES', round(time.time() - t0, 1), flush=True)
 for a, b, mx, mz, alt in PRATELEIRAS:  # degraus de pedra colados nas paredes
     i = [slice(max(0, int((c - MIN[k]) / PASSO)), int((d - MIN[k]) / PASSO)) for k, (c, d) in enumerate([(a - mx - 2, a + mx + 2), (-1.5, alt + 2), (b - mz - 2, b + mz + 2)])]; x, y, z = X[*i], Y[*i], Z[*i]; q = np.stack([x.ravel(), y.ravel(), z.ravel()], 1); r = (.42 * facetas(q, 1.5, 9)).reshape(x.shape)
-    d = np.maximum(np.maximum(np.abs(x - a) - mx, np.abs(z - b) - mz) + r, y - alt + .06 * vn(q, 12).reshape(x.shape)); ar[*i] = smax(ar[*i], -d, .3)
+    d = np.maximum(np.maximum(np.abs(x - a) - mx + MIOLO, np.abs(z - b) - mz + MIOLO) + r, y - alt + .10 + .04 * vn(q, 12).reshape(x.shape)); ar[*i] = smax(ar[*i], -d, .3)
 H = piso(X[:, 0, :].ravel(), Z[:, 0, :].ravel()).reshape(X[:, 0, :].shape).astype(np.float32); ar = smax(ar, H[:, None, :] - Y, .55)
 def caixa_de(x0, z0, y0, y1, r): return [slice(max(0, int((c - MIN[k]) / PASSO)), int((d - MIN[k]) / PASSO) + 1) for k, (c, d) in enumerate([(x0 - r, x0 + r), (y0, y1), (z0 - r, z0 + r)])]
 def pilar(x0, z0, alt, r):  # pedra que nasce no leito e abre para baixo
@@ -100,8 +107,8 @@ def laje(x0, z0, alt, r):  # placa chata agarrada na parede mais proxima, com a 
 for (x0, y0, z0), (x1, y1, z1) in zip(ROTA[:-1], ROTA[1:]):  # ar livre no arco de cada pulo
     a, b = np.array([x0, y0 + 2.5, z0]), np.array([x1, y1 + 2.5, z1]); d = b - a; mn, mx = np.minimum(a, b) - 4, np.maximum(a, b) + 4; i = [slice(max(0, int((mn[k] - MIN[k]) / PASSO)), int((mx[k] - MIN[k]) / PASSO) + 1) for k in range(3)]; u, v, w = X[*i] - a[0], Y[*i] - a[1], Z[*i] - a[2]; h = np.clip((u * d[0] + v * d[1] + w * d[2]) / (d @ d), 0, 1)
     ar[*i] = smin(ar[*i], np.maximum(np.sqrt((u - h * d[0]) ** 2 + ((v - h * d[1]) * .82) ** 2 + (w - h * d[2]) ** 2) - 2.15, (a[1] + h * d[1] - 2.3) - Y[*i]), .5)
-for p_ in PILARES + RESGATE: pilar(*p_)
-for p_ in LAJES: laje(*p_)
+for x_, z_, a_, r_ in PILARES + RESGATE: pilar(x_, z_, a_ - .14, r_ - MIOLO)
+for x_, z_, a_, r_ in LAJES: laje(x_, z_, a_ - .12, r_ - MIOLO)
 NA_FASE = lambda x, z, r: any(math.hypot(x - q[0], z - q[1]) < q[3] + r for q in PILARES + RESGATE + LAJES)
 
 # ---------- estalactites, estalagmites e colunas ----------
@@ -142,7 +149,7 @@ for f in bm.faces:
                 if k.index not in visto: visto.add(k.index); pilha.append(k)
     ilhas.append(il)
 ilhas.sort(key=len, reverse=True); print('ILHAS', [len(i) for i in ilhas[:6]], len(ilhas)); bmesh.ops.delete(bm, geom=[f for i in ilhas[1:] for f in i], context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(me); bm.free()
-md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = min(1, 92000 / len(me.polygons)); bpy.ops.object.modifier_apply(modifier='d'); me.shade_smooth(); print('MALHA', len(me.vertices), len(me.polygons), round(time.time() - t0, 1), flush=True)
+md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = min(1, 104000 / len(me.polygons)); bpy.ops.object.modifier_apply(modifier='d'); me.shade_smooth(); print('MALHA', len(me.vertices), len(me.polygons), round(time.time() - t0, 1), flush=True)
 arv = BVHTree.FromObject(ob, bpy.context.evaluated_depsgraph_get()); LUZ = []
 c0 = arv.ray_cast(Vector((0, -4, 2)), Vector((0, 0, -1)))[1]; vira = c0.z < 0
 if vira: me.flip_normals()

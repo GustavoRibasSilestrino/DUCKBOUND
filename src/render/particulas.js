@@ -43,7 +43,7 @@ export class Particulas {
       fragmentShader: 'uniform vec3 uLCor; uniform float uBr; varying float vA,vB; void main(){ vec2 q=gl_PointCoord-.5; q.y*=1.5; float a=smoothstep(.5,.25,length(q*vec2(1./max(vB,.3),1.)))*vA; if(a<.03) discard; gl_FragColor=vec4(uLCor*(.9+1.1*vB)*uBr,a*.85); }' })), 22);
   }
   solta(tipo, p, n, o = {}) {
-    if (!this.cfg.particulas.ligado) return; const T = { po: [0, 0.7, 0.42, -0.5, [0.85, 0.62, 0.42]], gota: [1, 0.75, 0.055, 9.5, [0.72, 0.9, 0.95]], pena: [2, 2.4, 0.17, 0, [0.95, 0.93, 0.92]], brilho: [3, 0.65, 0.42, 0, [1, 0.72, 0.22]] }[tipo], a = this.a, R = () => Math.random() * 2 - 1;
+    if (!this.cfg.particulas.ligado) return; const T = { po: [0, 0.7, 0.42, -0.5, [0.85, 0.62, 0.42]], gota: [1, 0.75, 0.055, 9.5, [0.72, 0.9, 0.95]], pena: [2, 2.4, 0.17, 0, [0.95, 0.93, 0.92]], brilho: [3, 0.65, 0.42, 0, [1, 0.72, 0.22]], folha: [2, 0.95, 0.075, 0, [0.2, 0.42, 0.07]] }[tipo], a = this.a, R = () => Math.random() * 2 - 1;
     for (let q = 0; q < n; q++) { const i = this.k++ % this.N, e = o.espalha ?? 1, s = o.sobe ?? 1; a.position.set([p.x + R() * 0.16 * e, p.y + Math.random() * 0.08, p.z + R() * 0.16 * e], i * 3); a.vel.set([R() * 1.5 * e + (o.vx ?? 0), (0.4 + Math.random()) * s, R() * 1.5 * e + (o.vz ?? 0), T[3]], i * 4); a.inf.set([this.t, o.dura ?? T[1] * (0.7 + Math.random() * 0.6), T[2] * (o.tam ?? 1) * (0.7 + Math.random() * 0.6), T[0]], i * 4); a.cor.set([...(o.cor ?? (this.lum && (tipo === 'gota' || tipo === 'pena') ? [0.5, 0.92, 1.25] : T[4])), tipo === 'brilho' ? 5 : 0], i * 4); }
     for (const k in a) this.g.attributes[k].needsUpdate = true;
   }

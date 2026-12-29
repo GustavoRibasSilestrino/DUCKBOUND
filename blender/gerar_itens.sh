@@ -7,9 +7,9 @@
 #   pecas separadas a mao (carrinho, cipo, vitoria): GRUPOS=1 le blender/itens_0_grupos.py, que diz a que peca cada vertice pertence,
 #   e "alvos=a:b:c" da os triangulos de cada uma; com LUGAR=lugar a peca guarda onde estava no modelo
 #   exemplo: GRUPOS=1 LUGAR=lugar sh blender/gerar_itens.sh "wooden mine cart.glb" carrinho 26000 2.9 grupos alvos=26000:1600
-#   cenario da caverna: placa 9000 junto; poste 5000 junto; barril 6000 junto; piso 14000 junto; muro 5000 junto; cogumelo 5000; formacao 6000;
+#   cenario da caverna: placa 9000 junto; poste 5000 junto; barril 6000 junto; muro 5000 junto; rochedo 7000 junto; cogumelo 5000; formacao 6000;
 #   rede 46000 junto; o fardo usa GRUPOS=1 (a corda de cima sai, o jogo faz a corda ate o teto). O tamanho final de cada um e dado no jogo.
-#   pedras, formacao, muro e piso passam depois por blender/pedra_desenho.py, que repinta com cara de desenho
+#   pedras e formacao passam depois por blender/pedra_desenho.py, que repinta com cara de desenho; muro e rochedo ficam com a pintura original
 #   a entrada da mina e feita por blender/mina_1_objetos.py e o cacador por blender/cacador_rig.py
 set -e
 M="$1"; N="$2"; Q="$3"; E="$4"; shift 4
