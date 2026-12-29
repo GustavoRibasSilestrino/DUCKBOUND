@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vercel/
+.claude/
+*.blend1
+*.local
+.env*
+blender/mixamo/
+*.blend2
+*.oso

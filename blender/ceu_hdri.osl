@@ -1,0 +1,70 @@
+// DUCKBOUND: ceu do oasis (nuvens volumetricas + mesas no horizonte), em linear HDR.
+// Entrada: UV 0..1 de um plano 2:1. A direcao usa a mesma formula equiretangular do three.js.
+float fbm(point p,int o){ float a=.5,s=0; point q=p; for(int i=0;i<o;i++){ s+=a*noise("perlin",q); q=q*2.03+vector(7.1,3.7,1.3); a*=.5;} return s; }
+float puff(point p,int o){ float a=.5,s=0; point q=p; for(int i=0;i<o;i++){ s+=a*abs(noise("perlin",q)); q=q*2.07+vector(1.7,9.2,4.1); a*=.52;} return s; }
+float dens(point p,float cover,int o,vector S){
+  float h=(p[1]-1.25)/1.9; if(h<=0||h>=1) return 0;
+  point q=point(p[0]*.40+3.1,0,p[2]*.40-1.7);
+  float c=fbm(q,3)+.5+.22*noise("perlin",q*.35+vector(5)); float alto=p[1]/max(sqrt(p[0]*p[0]+p[2]*p[2]),.01); c-=.42*smoothstep(.45,1.1,alto)+.55*smoothstep(.80,.95,dot(normalize(vector(p)),S));
+  c=smoothstep(1-cover,1-cover+.30,c); if(c<=.01) return 0;
+  float topo=.10+.90*sqrt(c); float x=h/topo; if(x>=1.15) return 0;
+  float forma=smoothstep(0,.07,h)*(1-smoothstep(.45,1.15,x));
+  float b=puff(p*1.05,2), f=puff(p*3.4+vector(b*1.5),o);
+  float d=sqrt(c)*forma*1.15-1.05*b*(.55+.6*x)-.62*f*(.5+.6*x)-.02;
+  return clamp(d*7,0,1);
+}
+float mesa(float az,float k,float esc){
+  float n=noise("perlin",az*esc,k*17.3); float b=smoothstep(.02,.10,n)*.6+smoothstep(.22,.27,n)*.5;
+  float talus=smoothstep(-.12,.06,n)*.22; return b+talus+.02*noise("perlin",az*esc*9,k);
+}
+shader ceu(point UV=P,color Ceu=0,vector Sol=vector(.66,.55,-.5),float Cobertura=.44,int Passos=56,output color Cor=0){
+  float phi=(UV[0]-.5)*M_2PI, th=(UV[1]-.5)*M_PI;
+  vector d=vector(cos(th)*cos(phi),sin(th),cos(th)*sin(phi)), S=normalize(Sol);
+  float mu=dot(d,S), el=d[1];
+  // base: ceu fisico do Blender, um pouco mais saturado e com brilho em volta do sol
+  color ceu=Ceu; float L=luminance(ceu); ceu=mix(color(L),ceu,1.38);
+  ceu=max(ceu,color(0)); 
+  ceu+=color(1,.78,.5)*(.22*pow(max(mu,0),24)+.10*pow(max(mu,0),5));
+  color bruma=color(.98,.83,.68)*1.02+color(1,.6,.3)*.35*pow(max(mu,0),4);
+  ceu=mix(ceu,bruma,.62*exp(-max(el,0)*17));
+  // cirros finos, la no alto
+  if(el>.05){ point c=point(d[0]/el,0,d[2]/el); float w=fbm(point(c[0]*.9+c[2]*.5,1.7,c[2]*2.6),5)+.18*fbm(c*.4,2);
+    ceu=mix(ceu,color(1.25,1.18,1.1),.42*smoothstep(.06,.55,w)*smoothstep(.05,.3,el)); }
+  // cumulos por raymarch
+  color acc=0; float T=1;
+  if(el>.018){
+    float t0=1.25/el,t1=min(3.15/el,t0+16); float dt=(t1-t0)/Passos; float t=t0+dt*cellnoise(UV[0]*8192,UV[1]*4096);
+    float fase=.55+1.35*pow(max(mu,0),6)+.25*max(mu,0); float dist=0,pw=0;
+    for(int i=0;i<Passos;i++){
+      point p=point(d*t); float r=dens(p,Cobertura,5,S);
+      if(r>.003){
+        float s=0; float ls=.10; point q=p; for(int j=0;j<5;j++){ q+=S*ls; s+=dens(q,Cobertura,3,S)*ls; ls*=1.55; }
+        float h=clamp((p[1]-1.25)/1.9,0,1);
+        float luz=exp(-s*7.5)*.95+exp(-s*1.6)*.20; 
+        color c=color(1,.90,.76)*3.6*luz*fase*(1-.55*exp(-r*9))+mix(color(.50,.42,.46),color(.42,.56,.92),h)*.78;
+        float a=1-exp(-r*dt*9); acc+=T*a*c; dist+=T*a*t; pw+=T*a; T*=1-a; if(T<.01) break;
+      }
+      t+=dt;
+    }
+    if(pw>0){ float hz=1-exp(-(dist/pw)*.020); acc=mix(acc,bruma*pw,clamp(hz,0,1)); float f=smoothstep(.018,.07,el); acc*=f; T=mix(1,T,f); }
+  }
+  ceu=ceu*T+acc;
+  // mesas e chao do deserto, em tres distancias
+  float az=phi/M_2PI*24; 
+  for(int k=0;k<3;k++){
+    float esc=(k==0)?.55:((k==1)?.75:1.0), alt=(k==0)?.075:((k==1)?.085:.075), base=(k==0)?.004:((k==1)?-.006:-.02);
+    // ruido periodico: anda num circulo para nao ter emenda
+    float R=24/M_2PI*esc; point c=point(cos(phi)*R,sin(phi)*R,k*31.7);
+    float n=noise("perlin",c); float b=smoothstep(.04,.085,n)*.62+smoothstep(.24,.27,n)*.38+smoothstep(-.18,.06,n)*.2;
+    point c2=point(cos(phi+.004)*R,sin(phi+.004)*R,k*31.7); float n2=noise("perlin",c2);
+    b+=.03*fbm(c*9,3); float H=base+alt*b; 
+    if(el<H){
+      float rel=(el-base)/alt; float str=noise("perlin",rel*26+fbm(c*2,2)*1.4,k*3.0); float gr=fbm(point(c[0]*14,c[1]*14,rel*1.3),4);
+      color roc=mix(color(.55,.16,.06),color(.86,.36,.14),clamp(.5+.8*str,0,1)); roc=mix(roc,color(.86,.55,.32),smoothstep(.30,.0,rel)*.65);
+      vector lado=normalize(vector(-d[2],0,d[0])); float fr=clamp((n-n2)*46,-1,1); float lum=.62+.42*fr*sign(dot(lado,S))+.55*gr-.18*max(mu,0);
+      roc*=max(lum,.18)*1.35; float hz=(k==0)?.56:((k==1)?.34:.16); ceu=mix(roc,bruma*.93,hz+.18*smoothstep(.25,0,rel)); 
+    }
+  }
+  if(el<-.02){ float g=clamp(-el*3,0,1); color ch=color(.66,.33,.16)*(1+.25*fbm(point(d[0]/el,1,d[2]/el)*1.5,4)); ceu=mix(mix(ch,bruma,.45),ch*.72,g); }
+  Cor=min(ceu,color(14));
+}
