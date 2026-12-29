@@ -20,11 +20,13 @@ const FARDO = { esc: 3.5, no: [0.018, 0.716, -0.013], meio: [0.074, 0.14, -0.018
 const POSTO = { p: V(6.2, 3.4, -31.6), min: -45.5, max: -20.2, xMax: 17 }; // a pedra do lago; so ataca quem esta no trecho das pedras
 const R_REDE = 1.35, TONTO = 8;
 // ritmo do cacador, em segundos: descanso entre duas redes, tempo que ele precisa te ver, laco girando no alto e voo da rede
+// uma rede por lugar: enquanto ha rede ali, e por mais 4 a 5 segundos depois que ela cai, nem o cacador nem o teto jogam outra no mesmo ponto
+const LUGAR = { raio: 3, espera: [4, 5] };
 const RITMO = { descanso: [2.8, 1.3], nasEstacas: 1.9, ve: 0.8, gira: 1.7, giraEstacas: 1.4, voo: [1.15, 2.0], mira: 0.42 };
 
 export class Armadilhas {
   constructor(cena, { U, tiro, fase, mapa, lago, part, cordas, rede, corda, fardo, rochedo, formacao, cacador, linga }) {
-    Object.assign(this, { cena, U, tiro, fase, mapa, lago, part, cordas, rede }); this.movel = []; this.jogo = null; this.v = V(); this.w = V(); this.c = V(); this.corpo = new Corpo(); const matC = acende(corda.mat.clone()), matF = acende(fardo.mat.clone());
+    Object.assign(this, { cena, U, tiro, fase, mapa, lago, part, cordas, rede }); this.movel = []; this.lugares = []; this.jogo = null; this.v = V(); this.w = V(); this.c = V(); this.corpo = new Corpo(); const matC = acende(corda.mat.clone()), matF = acende(fardo.mat.clone());
     const objeto = (k, s, geo = corda.pecas[k].geo, mat = matC) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(s); m.layers.enable(CAMADA.SOMBRA); m.name = 'armadilha'; cena.add(m); this.movel.push(m); return m; }, enrolado = (k, s) => { // rolo com duas voltas de corda; a corda do teto se divide em duas e termina dentro delas
       const m = objeto(k, s), { c, e, s: d, r } = LINGAS[k]; m.userData.lacos = [-d, d].map((q) => V(c[0] + e[0] * q, c[1] + r, c[2] + e[1] * q)); m.userData.fios = [cordas.novo(), cordas.novo()]; for (const q of [-d, d]) for (const f of [-0.0062, 0.0062]) { const a = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0064, 7, 22), linga); a.position.set(c[0] + e[0] * (q + f), c[1], c[2] + e[1] * (q + f)); a.rotation.y = Math.atan2(e[0], e[1]) + f * 9; a.scale.set(1, 0.98, 1.1); a.layers.enable(CAMADA.SOMBRA); a.name = 'armadilha'; m.add(a); } return m; }, teto = (x, z, y) => tiro(V(x, y + 1.6, z), Y, 20)?.point.y ?? y + 6;
     this.abertas = Array.from({ length: 7 }, () => this.novaRede()); this.marcas = Array.from({ length: 18 }, () => this.novaMarca());
@@ -78,7 +80,7 @@ export class Armadilhas {
     const jogo = this.jogo, p = jogo?.pato; if (!p) return; const vivo = jogo.jogando && !p.preso && !(p.tLev > 0.75), D = jogo.desenho, dist = (x, z) => Math.hypot(p.pos.x - x, p.pos.z - z);
     // redes do teto
     for (const c of this.tetos) {
-      c.t += dt; const m = c.m, bal = 0.06 * Math.sin(t * 1.1 + c.x); if (c.est === 'pronta') { m.visible = true; m.position.set(c.x + bal, c.yt, c.z); m.rotation.set(bal, c.x, bal * 0.6); if (vivo && dist(c.x, c.z) < c.r && p.pos.y > c.y - 0.8 && p.pos.y < c.yt - 1) { c.est = 'treme'; c.t = 0; c.marca = this.marca(c, c.x, this.piso(c.x, c.z, c.y + 1.2), c.z, 1.9); } }
+      c.t += dt; const m = c.m, bal = 0.06 * Math.sin(t * 1.1 + c.x); if (c.est === 'pronta') { m.visible = true; m.position.set(c.x + bal, c.yt, c.z); m.rotation.set(bal, c.x, bal * 0.6); if (vivo && dist(c.x, c.z) < c.r && p.pos.y > c.y - 0.8 && p.pos.y < c.yt - 1 && this.vago(c.x, c.z)) { this.ocupa(c.x, c.z, 1.4); c.est = 'treme'; c.t = 0; c.marca = this.marca(c, c.x, this.piso(c.x, c.z, c.y + 1.2), c.z, 1.9); } }
       else if (c.est === 'treme') { m.position.set(c.x + 0.07 * Math.sin(t * 61), c.yt - 0.05, c.z + 0.07 * Math.sin(t * 53)); if (c.marca) c.marca.m.material.uniforms.uK.value = c.t / 0.5 * 0.35; if (c.t > 0.5) { const r = this.abre(this.v.set(c.x, c.yt, c.z)); c.est = 'vazia'; c.t = 0; m.visible = false; if (r) { r.est = 'cai'; r.v.set(0, -1, 0); r.ate.set(c.x, this.piso(c.x, c.z, c.y + 1.2), c.z); r.pano.mede(c.x, c.z, c.y + 1.4, (x, z, h) => this.piso(x, z, h)); r.y0 = c.yt; r.marca = c.marca; if (c.marca) c.marca.dono = r; c.marca = null; } else { this.apaga(c.marca); c.marca = null; } } }
       else if (c.est === 'vazia' && c.t > 5) { c.est = 'pronta'; } const alto = c.est === 'vazia' ? smoothstep(c.t, 4.2, 5) : 1; if (c.est === 'vazia' && c.t > 4.2) { m.visible = true; m.position.set(c.x, lerp(c.alto, c.yt, alto), c.z); } if (m.visible) this.amarra(m, c.fio, this.v.set(c.x, c.alto, c.z)); else this.solta(m), this.cordas.liga(c.fio, this.v.set(c.x, c.alto, c.z), this.w.set(c.x + bal * 3, c.yt + 1.2, c.z), 0.03);
     }
@@ -121,6 +123,12 @@ export class Armadilhas {
   }
   tenta(r, p) { const d = Math.hypot(p.pos.x - r.p.x, p.pos.z - r.p.z); if (d < R_REDE && r.p.y < p.pos.y + 1.75 && r.p.y > p.pos.y - 0.5) this.pega(r, r.est === 'voa' ? 3.1 : 3.3, 6); }
   caiu(r, D) { this.apaga(r.marca); r.marca = null; if (this.pertoDasEstacas(r.p, 9.5) && this.fase.cama.t < 3) return this.paraEstacas(r); r.est = 'chao'; r.t = 0; r.agua = r.ate.y < 0.12; if (r.agua) { this.lago.anel(r.p.x, r.p.z, this.U.uTempo.value, 1.3); this.part.solta('gota', r.p, 12, { sobe: 2.6, espalha: 2 }); } else this.part.solta('po', r.p, 8, { espalha: 2.2 }); }
+  // lugares ja usados: chega = quanto falta para a rede cair ali
+  get agora() { return this.U.uTempo.value; }
+  vago(x, z) { const t = this.agora; return this.lugares.every((k) => k.ate <= t || k.ate > t + 12 || Math.hypot(k.x - x, k.z - z) > LUGAR.raio); }
+  ocupa(x, z, chega) { const t = this.agora, [a, b] = LUGAR.espera; this.lugares = this.lugares.filter((k) => k.ate > t && k.ate < t + 12); this.lugares.push({ x, z, ate: t + chega + a + Math.random() * (b - a) }); }
+  // onde a rede cairia se ele lancasse agora
+  alvoDe(p, l) { const T = clamp(l / 10, ...RITMO.voo), k = p.jang ? 0 : T * RITMO.mira; return { x: p.pos.x + clamp(p.vel.x, -6, 6) * k, z: p.pos.z + clamp(p.vel.z, -6, 6) * k, T }; }
   cacador(t, dt, p, vivo, D) {
     const h = this.h, P = POSTO; h.t -= dt; this.mix.update(dt); const dx = p.pos.x - h.p.x, dz = p.pos.z - h.p.z, l = Math.hypot(dx, dz), perto = this.pertoDasEstacas(p.pos, 9.5);
     // pisao: cair em cima do cacador vale como mola e o deixa tonto
@@ -130,10 +138,10 @@ export class Armadilhas {
     let d = Math.atan2(dx, dz) - h.giro; d = Math.atan2(Math.sin(d), Math.cos(d)); if (l < 34) h.giro += d * (1 - Math.exp(-6 * dt)); h.g.rotation.y = h.giro;
     const mira = vivo && !p.nada && p.pos.z > P.min && p.pos.z < P.max && p.pos.x < P.xMax && p.pos.x > (P.xMin ?? -99) && l < 27 && l > 2.5 && !this.fase.seguro(p.pos);
     h.viu = mira ? h.viu + dt : 0;
-    if (h.est === 'olha') { if (h.t <= 0 && h.viu > RITMO.ve) { h.est = 'gira'; h.t = perto ? RITMO.giraEstacas : RITMO.gira; this.toca('Girar', 0.15, 0.95); this.naMao.visible = true; if (!this.dica1) { this.dica1 = true; this.jogo.diz('O caçador te viu! Fique em movimento ou rebata a rede com o QUACK.', 5); } else if (perto && !this.dica3) { this.dica3 = true; this.jogo.diz('Essas estacas seguram uma rede… faça o caçador errar, ou sopre a rede com o QUACK.', 7); } } }
-    else if (h.est === 'gira') { if (h.t <= 0) { h.est = 'lanca'; h.t = 0.85; h.foi = false; this.toca('Lancar', 0.08, 1.05); } }
+    if (h.est === 'olha') { if (h.t <= 0 && h.viu > RITMO.ve && this.vago(p.pos.x, p.pos.z)) { h.est = 'gira'; h.t = perto ? RITMO.giraEstacas : RITMO.gira; this.toca('Girar', 0.15, 0.95); this.naMao.visible = true; if (!this.dica1) { this.dica1 = true; this.jogo.diz('O caçador te viu! Fique em movimento ou rebata a rede com o QUACK.', 5); } else if (perto && !this.dica3) { this.dica3 = true; this.jogo.diz('Essas estacas seguram uma rede… faça o caçador errar, ou sopre a rede com o QUACK.', 7); } } }
+    else if (h.est === 'gira') { const a = h.t <= 0 ? this.alvoDe(p, l) : null; if (a && !this.vago(a.x, a.z)) { if (mira) h.t = 0.12; else { h.est = 'olha'; h.t = 1; this.naMao.visible = false; this.toca('Parado', 0.25); } } else if (a) { h.alvo = a; h.est = 'lanca'; h.t = 0.85; h.foi = false; this.toca('Lancar', 0.08, 1.05); } }
     else if (h.est === 'lanca') { if (!h.foi && h.t < 0.57) { h.foi = true; this.naMao.visible = false; if (mira || l < 30) this.lanca(p, l); } if (h.t <= 0) { h.est = 'olha'; h.t = perto ? RITMO.nasEstacas : RITMO.descanso[0] + Math.random() * RITMO.descanso[1]; this.toca('Parado', 0.25); } }
     if (this.naMao.visible) { this.mao.getWorldPosition(this.v); this.naMao.position.copy(this.v); this.naMao.rotation.set(t * 9, h.giro, 0); }
   }
-  lanca(p, l) { const de = this.mao.getWorldPosition(V()), T = clamp(l / 10, ...RITMO.voo), pv = this.w.copy(p.pos); if (!p.jang) { pv.x += clamp(p.vel.x, -6, 6) * T * RITMO.mira; pv.z += clamp(p.vel.z, -6, 6) * T * RITMO.mira; } const y = this.piso(pv.x, pv.z, p.pos.y + 1.2), r = this.abre(de); if (!r) return; r.est = 'voa'; r.de.copy(de); r.ate.set(pv.x, p.chao ? Math.max(y, p.pos.y - 0.1 > y + 1.2 ? y : y) : y, pv.z); r.T = T; r.arco = 1.6 + l * 0.09; r.marca = this.marca(r, r.ate.x, r.ate.y, r.ate.z, 1.6); r.pano.mede(r.ate.x, r.ate.z, r.ate.y + 1.4, (x, z, h) => this.piso(x, z, h)); }
+  lanca(p, l) { const de = this.mao.getWorldPosition(V()); let a = this.alvoDe(p, l); if (!this.vago(a.x, a.z)) a = this.h.alvo; const T = a.T, pv = this.w.set(a.x, p.pos.y, a.z), y = this.piso(pv.x, pv.z, p.pos.y + 1.2), r = this.abre(de); if (!r) return; this.ocupa(a.x, a.z, T); r.est = 'voa'; r.de.copy(de); r.ate.set(pv.x, p.chao ? Math.max(y, p.pos.y - 0.1 > y + 1.2 ? y : y) : y, pv.z); r.T = T; r.arco = 1.6 + l * 0.09; r.marca = this.marca(r, r.ate.x, r.ate.y, r.ate.z, 1.6); r.pano.mede(r.ate.x, r.ate.z, r.ate.y + 1.4, (x, z, h) => this.piso(x, z, h)); }
 }

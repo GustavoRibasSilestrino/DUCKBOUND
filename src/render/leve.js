@@ -20,7 +20,7 @@ export function folha(mat, { chave, uniformes = {}, vCabeca = '', vCorpo = '', n
       #ifdef USE_INSTANCING
         w=instanceMatrix*w; n=mat3(instanceMatrix)*n;
       #endif
-        w=modelMatrix*w; n=normalize(mat3(modelMatrix)*n); vec3 L=rebatida(w.xyz,n)*uGI+uFundo; for(int i=0;i<NL;i++){ vec3 l=uLP[i].xyz-w.xyz; float d=length(l); if(d>ALC) continue; l/=d; float a=uLP[i].w*queda(d)*abertura(uLR[i].w,l.y); if(a<.08) continue; float c=dot(l,n); a*=(c>0.?.12+.88*c:-.55*c+.12)*sombraFixa(i,w.xyz+l*.12,0.); L+=uLCor*a; } vLuz=L*.31831; }`);
+        w=modelMatrix*w; n=normalize(mat3(modelMatrix)*n); vec3 L=rebatida(w.xyz,n)*uGI+uFundo; for(int i=0;i<NL;i++){ vec3 l=uLP[i].xyz-w.xyz; float d=length(l); if(d>ALC) continue; l/=d; float a=uLP[i].w*queda(d)*abertura(uLR[i].w,l.y); if(a<.08) continue; float c=dot(l,n); a*=(c>0.?.12+.88*c:-.55*c+.12)*sombraFixa(i,w.xyz+l*.12,0.); L+=uLCor*a; } { float c=dot(uSolL,n); L+=uSolC*solB(w.xyz,0.)*(c>0.?.15+.85*c:-.6*c+.15); } vLuz=L*.31831; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLuz;').replace('#include <opaque_fragment>', `outgoingLight=diffuseColor.rgb*vLuz+${brilho};\n#include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'folha' + chave; return m;
 }

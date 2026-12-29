@@ -8,14 +8,18 @@ import { sorteio } from './terreno.js';
 
 const V = (...a) => new THREE.Vector3(...a), CIMA = V(0, 1, 0), BAIXO = V(0, -1, 0), O = new THREE.Object3D();
 // ---------- pendentes de planta: cada peca do modelo enviado, presa pelo topo, balancando de leve ----------
-export function criaPendentes(cena, U, { pecas, mat }, { tiro, lampadas, rota, d }) {
+export function criaPendentes(cena, U, { pecas, mat }, { tiro, lampadas, rota, d, borda = [] }) { // borda = [x, z, comprimento]: as que caem da beira do buraco do teto
   const rnd = sorteio(41), mats = pecas.map((p, i) => folha(mat, { chave: 'cipo', uniformes: { uTempo: U.uTempo, uTopo: { value: p.geo.boundingBox.max.y } }, vCabeca: 'uniform float uTempo,uTopo;', vCorpo: '{ vec3 o=modelMatrix[3].xyz; float h=uTopo-position.y,k=h*h,f=o.x*1.7+o.z*2.3; transformed.x+=k*.24*sin(uTempo*.85+f+h*4.); transformed.z+=k*.20*cos(uTempo*.67+f*1.3+h*4.); }',
     brilho: 'smoothstep(.02,.14,min(diffuseColor.g,diffuseColor.b)-diffuseColor.r*1.12)*diffuseColor.rgb*vec3(.5,1.25,1.)*1.8+diffuseColor.rgb*vec3(.10,.19,.11)' })), niveis = pecas.map((p) => [reduz(p.geo, 3400), reduz(p.geo, 1300, { erro: 0.2 }), reduz(p.geo, 520, { solta: true })]);
   const TIPOS = [3, 0, 5, 1, 3, 4, 0, 2, 5, 3, 1, 0], postas = [], malhas = [], perto = (x, z) => { let y = -9, dist = 99; for (let i = 0; i < rota.length - 1; i++) { const a = rota[i], b = rota[i + 1], ux = b[0] - a[0], uz = b[2] - a[2], k = THREE.MathUtils.clamp(((x - a[0]) * ux + (z - a[2]) * uz) / (ux * ux + uz * uz), 0, 1), q = Math.hypot(x - a[0] - ux * k, z - a[2] - uz * k); if (q < dist) { dist = q; y = Math.max(a[1], b[1]); } } return [dist, y]; };
-  for (let i = 0; i < 9000 && postas.length < 62; i++) {
-    const x = d.min[0] + rnd() * (d.max[0] - d.min[0]), z = d.min[2] + rnd() * (d.max[2] - d.min[2]), h = tiro(V(x, 1.6, z), CIMA, 20), b = tiro(V(x, 1.6, z), BAIXO, 8); if (!h || !b || h.face.normal.y > -0.45 || b.face.normal.y < 0.1 || h.point.y < 4.2) continue; if (z > 6 || lampadas.some((l) => Math.hypot(l.x - x, l.z - z) < 1.9) || postas.some((p) => Math.hypot(p[0] - x, p[1] - z) < 2.3)) continue;
-    const [q, yr] = perto(x, z), piso = q < 2.4 ? yr + 2.9 : Math.max(b.point.y, 0) + 1.1 + rnd() * 1.6, alto = Math.min(h.point.y - piso, 3.4 + rnd() * 4); if (alto < 1.5) continue; const k = TIPOS[postas.length % TIPOS.length], s = alto / 0.43, m = new THREE.Mesh(niveis[k][0], mats[k]); O.position.set(x, h.point.y + 0.12, z); O.rotation.set(0, rnd() * 6.28, 0); { const g = s * (1.25 - 0.022 * s); O.scale.set(g, s, g); } O.updateMatrix();
-    m.matrix.copy(O.matrix).multiply(new THREE.Matrix4().makeTranslation(0, -pecas[k].geo.boundingBox.max.y, 0)); m.matrixAutoUpdate = false; m.layers.set(CAMADA.SEM_REFLEXO); m.layers.enable(CAMADA.FIXA); m.name = 'cipo'; m.userData.lugar = V(x, h.point.y - alto / 2, z); m.userData.alto = alto; m.userData.niveis = niveis[k]; cena.add(m); malhas.push(m); postas.push([x, z]);
+  const pendura = (x, z, hy, alto) => {
+    const k = TIPOS[postas.length % TIPOS.length], s = alto / 0.43, m = new THREE.Mesh(niveis[k][0], mats[k]); O.position.set(x, hy + 0.12, z); O.rotation.set(0, rnd() * 6.28, 0); { const g = s * (1.25 - 0.022 * s); O.scale.set(g, s, g); } O.updateMatrix();
+    m.matrix.copy(O.matrix).multiply(new THREE.Matrix4().makeTranslation(0, -pecas[k].geo.boundingBox.max.y, 0)); m.matrixAutoUpdate = false; m.layers.set(CAMADA.SEM_REFLEXO); m.layers.enable(CAMADA.FIXA); m.name = 'cipo'; m.userData.lugar = V(x, hy - alto / 2, z); m.userData.alto = alto; m.userData.niveis = niveis[k]; cena.add(m); malhas.push(m); postas.push([x, z]);
+  };
+  for (const [x, z, alto] of borda) { const h = tiro(V(x, 8, z), CIMA, 20); if (h && h.point.y > 9 && h.point.y < 15) pendura(x, z, h.point.y, alto); } const nb = postas.length;
+  for (let i = 0; i < 9000 && postas.length < 62 + nb; i++) {
+    const x = d.min[0] + rnd() * (d.max[0] - d.min[0]), z = d.min[2] + rnd() * (d.max[2] - d.min[2]), h = tiro(V(x, 1.6, z), CIMA, 20), b = tiro(V(x, 1.6, z), BAIXO, 8); if (!h || !b || h.face.normal.y > -0.45 || b.face.normal.y < 0.1 || h.point.y < 4.2 || h.point.y > 15) continue; if (z > 6 || lampadas.some((l) => Math.hypot(l.x - x, l.z - z) < 1.9) || postas.some((p) => Math.hypot(p[0] - x, p[1] - z) < 2.3)) continue;
+    const [q, yr] = perto(x, z), piso = q < 2.4 ? yr + 2.9 : Math.max(b.point.y, 0) + 1.1 + rnd() * 1.6, alto = Math.min(h.point.y - piso, 3.4 + rnd() * 4); if (alto < 1.5) continue; pendura(x, z, h.point.y, alto);
   }
   return malhas;
 }

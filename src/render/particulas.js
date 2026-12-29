@@ -35,6 +35,7 @@ export class Particulas {
       vertexShader: /* glsl */ `${GLSL_LUZ} attribute vec4 s; uniform float uTempo,uPix,uQ; varying float vA;
         void main(){ vec3 cx=vec3(20.,9.,20.); vec3 dv=vec3(uTempo*.05,-uTempo*.035,uTempo*.03)*(.5+s.w); vec3 p=mod(s.xyz*cx+dv-cameraPosition,cx)-cx*.5+cameraPosition; p+=.35*vec3(sin(uTempo*.31+s.w*60.),cos(uTempo*.27+s.x*50.),sin(uTempo*.22+s.y*70.)); vec4 v=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*v; float d=-v.z; float e=0.;
           if(d>.2&&d<13.&&s.w<uQ*.5&&p.y>0.) for(int i=0;i<NL;i++){ vec3 l=uLP[i].xyz-p; float r=length(l); if(r>8.) continue; float a=uLP[i].w*queda(r)*abertura(uLR[i].w,l.y/r); if(a>.05) e+=a*sombraP(i,p,0.); }
+          if(d<13.&&s.w<uQ*.9&&p.y>0.) e+=length(uSolC)*.55*solB(p,0.);
           vA=e*.10*(.6+.4*sin(uTempo*(.8+s.x*2.)+s.y*50.))*smoothstep(.4,1.6,d)*smoothstep(12.,7.,d); gl_PointSize=vA<.002?0.:clamp(uPix*(.008+.016*s.z)/max(d,.1),1.1,7.); }`,
       fragmentShader: 'uniform vec3 uLCor; uniform float uBr; varying float vA; void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.05,d)*vA; if(a<.002) discard; gl_FragColor=vec4(uLCor*a*uBr,1.); }' })), 21); this.poeira.layers.set(CAMADA.SEM_REFLEXO);
     this.vaga = add(new THREE.Points(geo(MAX_LUZ * 6, (a, i) => { a[i] = (i / 4) % MAX_LUZ; a[i + 1] = Math.random(); a[i + 2] = Math.random(); a[i + 3] = Math.random(); }), pt({ blending: THREE.NormalBlending, uniforms: { ...L, uQ: this.uVa },

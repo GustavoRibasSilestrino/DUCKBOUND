@@ -71,6 +71,7 @@ O padrão é a qualidade alta (no celular, a escolha é automática). A imagem s
 | Lugar | Código | Cenário |
 | --- | --- | --- |
 | Caverna | `src/mundo/caverna.js` | `blender/caverna_duckbound.blend`; `blender/gerar_caverna.sh` esculpe a rocha e calcula a luz rebatida |
+| Buraco no teto, com o sol laranja e o céu azul | `src/mundo/buraco.js` (céu), `solB` em `src/render/pendentes.js` (sol e sombra) | `BURACO` e `SOL` em `blender/caverna_1_malha.py` (tamanho, lugar e direção); cor e força em `blender/caverna_2_luz.mjs` |
 | Entrada da mina | `src/mundo/mina.js` | `public/modelos/mina.glb` (peças feitas em `blender/mina_1_objetos.py`) e `carrinho.glb` |
 | Plantas, vitórias-régias, musgo e cristais | `src/mundo/flora.js` | `cipo.glb` e `vitoria.glb`; o resto é montado no código |
 | Pedras do caminho, placas penduradas e pedras que caem | `src/mundo/rochedos.js` | `rochedo.glb`, um modelo só para todas |

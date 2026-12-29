@@ -7,7 +7,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 A = sys.argv[sys.argv.index('--') + 1:]; TMP, BLEND, PEND = A[:3]; PREVIA = A[3] if len(A) > 3 else None
 t0 = time.time(); rng = np.random.default_rng(21); PASSO = .22
-MIN, MAX = np.array([-19., -4.5, -72.]), np.array([56., 15.5, 18.])
+MIN, MAX = np.array([-19., -4.5, -72.]), np.array([56., 18.6, 18.])
 
 # ---------- planta: salas (centro, raios), tuneis (pontos com raio), piso ----------
 SALAS = [((0, 2.9, 0), (11.2, 6.9, 9.6)), ((-11.5, 1.9, 4), (4.6, 3.4, 4.2)), ((6, 3.8, -32), (18, 10.2, 15)), ((40, 3.8, -56), (13.6, 9.6, 13.2))]
@@ -27,9 +27,14 @@ LEITO = -2.7  # fundo do rio
 LADRILHO = 8.8  # quantos metros mede o ladrilho da parede (o mesmo numero em src/render/materiais.js)
 MIOLO = .34  # as pedras do caminho sao o modelo enviado (src/mundo/rochedos.js); aqui fica so o miolo, um pouco menor, para a colisao e a luz rebatida
 LAGO = (6.2, -31.6, 11.2, 8.6)
+# buraco no teto, quase em cima do cacador: centro (x, altura, z), raio e a direcao do sol. O poco e inclinado para o sol, e o feixe cai na pedra dele
+BURACO, SOL = ((8.9, 14.0, -36.3), 4.8), np.array([.255, 1., -.443]) / np.linalg.norm([.255, 1., -.443])
+def boca(x, y, z, folga=0.):  # distancia ate a parede do poco (negativa = ar)
+    (a, b, c), r = BURACO; t = (x - a) * SOL[0] + (y - b) * SOL[1] + (z - c) * SOL[2]; u, v, w = x - a - t * SOL[0], y - b - t * SOL[1], z - c - t * SOL[2]; an = np.arctan2(w, u)
+    return np.sqrt(u * u + v * v + w * w) - r * (1 + .13 * np.sin(2 * an + .6) + .09 * np.sin(3 * an + 2.) + .06 * np.sin(5 * an)) - .10 * np.clip(-t, 0, 4) ** 1.5 - folga
 # x, altura da luz, z, tipo, forca
 LAMPADAS = [(1.9, 3.7, 5.4, 'ferro', 1.0), (-6.0, 5.2, -3.6, 'lanterna', .85), (6.6, 4.4, -1.6, 'lanterna', .5), (-11.6, 2.9, 4.2, 'lanterna', .55), (4.4, 6.0, -12.2, 'ferro', .85), (-.4, 6.5, -17.6, 'ferro', .85),
-  (6.2, 7.9, -31.4, 'roda', 1.9), (-1.8, 6.2, -26.8, 'lanterna', .95), (18.6, 5.0, -28.4, 'lanterna', .8), (9.4, 7.4, -41.8, 'ferro', 1.0), (-8.6, 5.9, -36.8, 'lanterna', 1.0), (21.6, 7.6, -41.6, 'ferro', .75), (31.2, 4.0, -48.4, 'ferro', .85), (37.0, 4.4, -60.8, 'lanterna', 1.6), (43.8, 4.4, -53.0, 'lanterna', 1.6)]
+  (1.2, 7.9, -35.4, 'roda', 1.9), (-1.8, 6.2, -26.8, 'lanterna', .95), (18.6, 5.0, -28.4, 'lanterna', .8), (9.4, 7.4, -41.8, 'ferro', 1.0), (-8.6, 5.9, -36.8, 'lanterna', 1.0), (21.6, 7.6, -41.6, 'ferro', .75), (31.2, 4.0, -48.4, 'ferro', .85), (37.0, 4.4, -60.8, 'lanterna', 1.6), (43.8, 4.4, -53.0, 'lanterna', 1.6)]
 # brilho verde de cogumelos e cristais: x, altura, z (grudam na pedra mais perto), tipo, forca
 BRILHOS = [(7.8, .8, 5.0, 0, 1.0), (-8.4, .8, 6.6, 1, .9), (-13.4, 1.0, 5.6, 0, 1.0), (-9.6, 1.0, -1.6, 1, 1.0), (9.2, 1.2, -2.8, 0, 1.0), (5.6, .8, -7.4, 1, .9), (-4.9, 3.6, -7.0, 2, .8), (-4.2, .9, -12.4, 0, 1.1), (6.8, 1.0, -10.0, 2, .9), (8.0, 1.2, -16.6, 1, 1.1), (-2.6, 1.0, -20.2, 0, 1.0), (-3.0, 5.0, -14.4, 1, .8),
   (-8.4, 1.0, -24.8, 1, 1.2), (-12.4, 3.4, -33.0, 2, 1.0), (-7.4, 1.0, -41.6, 0, 1.2), (1.6, 1.0, -46.4, 1, 1.1), (7.4, 1.6, -46.6, 0, 1.1), (13.4, 1.4, -43.8, 2, 1.1), (23.2, 1.0, -34.0, 1, 1.2), (17.4, 1.2, -22.4, 0, 1.2), (9.6, 1.0, -19.6, 1, 1.0), (24.0, 3.6, -30.4, 2, 1.0), (4.6, 1.0, -29.6, 0, .9), (13.0, 8.0, -20.8, 1, .9), (-8.0, 7.6, -40.4, 2, .9),
@@ -78,6 +83,7 @@ for (a, b, c), (rx, ry, rz) in SALAS + [NICHO]:
 for t in TUNEIS:
     for p, q in zip(t[:-1], t[1:]):
         d = np.array(q[:3]) - np.array(p[:3]); u, v, w = X - p[0], Y - p[1], Z - p[2]; h = np.clip((u * d[0] + v * d[1] + w * d[2]) / (d @ d), 0, 1); ar = smin(ar, np.sqrt((u - h * d[0]) ** 2 + (v - h * d[1]) ** 2 + (w - h * d[2]) ** 2) - (p[3] + (q[3] - p[3]) * h), 1.8)
+ar = smin(ar, np.maximum(boca(X, Y, Z), 9.5 - Y), 1.2)
 print('CAMPO', X.shape, round(time.time() - t0, 1), flush=True)
 m = np.abs(ar) < 3.2; P = np.stack([X[m], Y[m], Z[m]], 1); torto = P + .35 * np.stack([vn(P * .35, 30), vn(P * .35, 31), vn(P * .35, 32)], 1)
 # o relevo das pedras da parede enviada, na mesma projecao em que o jogo pinta a textura: cada pedra pintada fica saltada de verdade
@@ -126,7 +132,7 @@ for _ in range(900):
     if c is None or c[1] - c[0] < 3.2 or feitos > 105: continue
     alto = c[1] - c[0]; q = rng.random(); noportal = math.hypot(x - PORTAL[0], z - PORTAL[1]) < 8
     if noportal: q = 0; alto = 2.4
-    if q < .72 and not perto(x, z, 1.9): L = min(alto * .5, .7 + rng.random() ** 2 * 3.8, max(.5, c[1] - 8.2) if -48 < z < 3 and x < 27 else 9); math.hypot(x - MINA[0], z - 9.6) < 4.6 or cone(x, z, c[1] + .35, L + .35, .22 + L * .17); feitos += 1
+    if q < .72 and not perto(x, z, 1.9): L = min(alto * .5, .7 + rng.random() ** 2 * 3.8, max(.5, c[1] - 8.2) if -48 < z < 3 and x < 27 else 9); math.hypot(x - MINA[0], z - 9.6) < 4.6 or boca(x, 12.6, z, 1.9) < 0 or cone(x, z, c[1] + .35, L + .35, .22 + L * .17); feitos += 1
     elif q >= .72 and r > .62 and not perto(x, z, 1.6) and not via(x, z, 3.4) and (z > 4.5 or z < -50) and not NA_FASE(x, z, 1.5): L = .5 + rng.random() ** 2 * 2.2; math.hypot(x - MINA[0], z - 9.6) < 6.4 or cone(x, z, c[0] - .2, L + .2, .28 + L * .2, False); feitos += 1
 for x, z, R in [(-7.6, 4.6, 1.0), (8.0, 2.6, .95), (-3.4, -22.4, 1.05), (-2.6, -34.4, 1.15), (14.6, -25.0, 1.1), (50.2, -47.6, 1.1)]:
     c = coluna_ar(x, z)
@@ -150,6 +156,8 @@ for f in bm.faces:
     ilhas.append(il)
 ilhas.sort(key=len, reverse=True); print('ILHAS', [len(i) for i in ilhas[:6]], len(ilhas)); bmesh.ops.delete(bm, geom=[f for i in ilhas[1:] for f in i], context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(me); bm.free()
 md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = min(1, 104000 / len(me.polygons)); bpy.ops.object.modifier_apply(modifier='d'); me.shade_smooth(); print('MALHA', len(me.vertices), len(me.polygons), round(time.time() - t0, 1), flush=True)
+# abre a tampa do poco: a grade termina ali, e por cima fica o ceu
+bm = bmesh.new(); bm.from_mesh(me); tampa = [f for f in bm.faces if (lambda q: q.z > MAX[1] - .75 and boca(q.x, q.z, -q.y, 1.6) < 0)(f.calc_center_median())]; bmesh.ops.delete(bm, geom=tampa, context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(me); bm.free(); print('TAMPA', len(tampa), flush=True)
 arv = BVHTree.FromObject(ob, bpy.context.evaluated_depsgraph_get()); LUZ = []
 c0 = arv.ray_cast(Vector((0, -4, 2)), Vector((0, 0, -1)))[1]; vira = c0.z < 0
 if vira: me.flip_normals()
@@ -160,7 +168,7 @@ v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v)
 os.makedirs(TMP, exist_ok=True); v.tofile(os.path.join(TMP, 'caverna_v.bin')); ix.astype(np.uint32).tofile(os.path.join(TMP, 'caverna_i.bin')); BR = []
 for x, y, z, tipo, f in BRILHOS:
     c, n_, _, dist = arv.find_nearest(Vector((x, -z, y))); BR.append(dict(p=[round(c.x, 3), round(c.z, 3), round(-c.y, 3)], n=[round(n_.x, 3), round(n_.z, 3), round(-n_.y, 3)], tipo=tipo, forca=f)); dist > 2.6 and print('BRILHO longe', x, y, z, round(dist, 2))
-json.dump(dict(lampadas=LUZ, lago=LAGO, brilhos=BR, fase=dict(pilares=PILARES, lajes=LAJES, resgate=RESGATE, prateleiras=PRATELEIRAS, saida=SAIDA)), open(os.path.join(TMP, 'caverna.json'), 'w'))
+json.dump(dict(sol=dict(centro=list(BURACO[0]), raio=BURACO[1], dir=[round(float(k), 5) for k in SOL], topo=float(MAX[1])), lampadas=LUZ, lago=LAGO, brilhos=BR, fase=dict(pilares=PILARES, lajes=LAJES, resgate=RESGATE, prateleiras=PRATELEIRAS, saida=SAIDA)), open(os.path.join(TMP, 'caverna.json'), 'w'))
 
 # ---------- pendentes ----------
 def material(nome, cor, metal=0, rug=.6, emite=0):
