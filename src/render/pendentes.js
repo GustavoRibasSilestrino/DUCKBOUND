@@ -12,7 +12,7 @@ export const LU = { // uniforms compartilhados por tudo que vive na caverna
 };
 export const GLSL_LUZ = /* glsl */ `
 #define NL ${MAX_LUZ}
-#define ALC 17.
+#define ALC 15.
 uniform vec4 uLP[NL],uLR[NL],uLS[NL]; uniform mat4 uDM[${SLOTS}]; uniform highp sampler2DShadow tAtlas; uniform vec2 uTexel; uniform float uBorda; uniform vec3 uLCor;
 float abertura(float tp,float c){ return tp<.5?smoothstep(.10,.62,c):(tp>1.5?.55+.45*smoothstep(-.2,.5,c):.30+.70*smoothstep(-.75,.15,c)); }
 float queda(float d){ float w=max(0.,1.-pow(d/ALC,4.)); return w*w/pow(max(d,.7),1.6); }
@@ -23,7 +23,7 @@ vec2 sombraMovel(int k,vec3 P,float m){ vec4 q=uDM[k]*vec4(P,1.); if(q.w<=.05) r
   vec2 e=uTexel*1.3; return vec2((texture(tAtlas,vec3(b,z))*2.+texture(tAtlas,vec3(b+e*vec2(-.9,-.35),z))+texture(tAtlas,vec3(b+e*vec2(.35,-.9),z))+texture(tAtlas,vec3(b+e*vec2(.9,.35),z))+texture(tAtlas,vec3(b+e*vec2(-.35,.9),z)))/6.,d); }
 float sombraP(int i,vec3 P,float m){ float s=1.; float w=uLS[i].y; vec2 v=vec2(1.,0.); if(w>0.) v=sombraMovel(int(uLS[i].x),P,m); w*=v.y; if(w<1.) s=sombraFixa(i,P,m); return mix(s,v.x,w); }
 `;
-const GLSL_GI = /* glsl */ `
+export const GLSL_GI = /* glsl */ `
 uniform highp sampler3D tS1,tS2; uniform vec3 uGMin,uGTam,uFundo; uniform float uGI,uGIEsc,uSuave;
 #ifdef COM_GI
 varying vec3 vGI;
@@ -39,15 +39,24 @@ const DIRETA = /* glsl */ `
 #include <lights_fragment_begin>
 #ifdef CAVERNA
   vec3 gP=((vec4(geometryPosition,1.)-viewMatrix[3])*viewMatrix).xyz, gNg=normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz);
-  for(int i=0;i<NL;i++){ vec3 l=uLP[i].xyz-gP; float d=length(l); if(d>ALC) continue; l/=d; float a=uLP[i].w*queda(d)*abertura(uLR[i].w,l.y); if(a<.006) continue; vec3 lv=(viewMatrix*vec4(l,0.)).xyz; if(dot(lv,geometryNormal)<=0.) continue;
+  for(int i=0;i<NL;i++){ vec3 l=uLP[i].xyz-gP; float d=length(l); if(d>ALC) continue; l/=d; float a=uLP[i].w*queda(d)*abertura(uLR[i].w,l.y); a-=.05; if(a<=0.) continue; vec3 lv=(viewMatrix*vec4(l,0.)).xyz; if(dot(lv,geometryNormal)<=0.) continue;
     float inc=1.-max(dot(l,gNg),0.); a*=sombraP(i,gP+gNg*(.025+.012*d*(.35+inc))+l*.02,uSuave); directLight.direction=lv; directLight.color=uLCor*a; directLight.visible=true;
     RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
 #endif
 `;
 const INDIRETA = /* glsl */ `
+#if defined(COM_GI)&&defined(CAVERNA)
+#else
 #include <lights_fragment_maps>
+#endif
 #ifdef CAVERNA
-  { vec3 gi=rebatida(gP,normalize((vec4(geometryNormal,0.)*viewMatrix).xyz))*uGI+uFundo; irradiance=gi; radiance*=min(dot(gi,vec3(.3,.59,.11))*1.6,3.); }
+  { vec3 gi=rebatida(gP,normalize((vec4(geometryNormal,0.)*viewMatrix).xyz))*uGI+uFundo; irradiance=gi;
+#ifdef COM_GI
+    radiance=gi*.30; // a pedra nao consulta o mapa de ambiente: usa a luz rebatida
+#else
+    radiance*=min(dot(gi,vec3(.3,.59,.11))*1.6,3.);
+#endif
+  }
 #endif
 `;
 // Prepara qualquer material padrao (inclusive o de um GLB baixado) para ser iluminado pelos pendentes.
@@ -66,11 +75,11 @@ const TIPO = { ferro: 0, lanterna: 1, roda: 2 }, V = () => new THREE.Vector3();
 export class Luminarias {
   constructor(r, dados) {
     this.r = r; this.quad = new FullScreenQuad(); this.l = dados.lampadas.map((d, i) => ({ ...d, i, pivo: new THREE.Vector3(d.x, d.teto + 0.05, d.z), luz: new THREE.Vector3(d.x, d.y - 0.1, d.z), fio: d.teto + 0.05 - (d.y - 0.1), f1: i * 2.17, f2: i * 1.31 + 0.6, giro: new THREE.Quaternion(), pisca: 1 }));
-    this.l.forEach((l, i) => LU.uLR.value[i].set(l.x, l.y - 0.1, l.z, TIPO[l.tipo])); this.slots = Array.from({ length: SLOTS }, () => ({ l: null, w: 0 })); this.cam = new THREE.PerspectiveCamera(150, 1, 0.22, 17); this.cam.up.set(0, 0, -1); this.cam.layers.set(CAMADA.SOMBRA); this.vies = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    this.l.forEach((l, i) => LU.uLR.value[i].set(l.x, l.y - 0.1, l.z, TIPO[l.tipo])); this.slots = Array.from({ length: SLOTS }, () => ({ l: null, w: 0 })); this.cam = new THREE.PerspectiveCamera(150, 1, 0.22, 15); this.cam.up.set(0, 0, -1); this.cam.layers.set(CAMADA.SOMBRA); this.vies = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     this.matS = new THREE.MeshDepthMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }); this.n = 0; this._e = new THREE.Euler();
     const s = dados.sondas, t3 = (d, f) => { const t = new THREE.Data3DTexture(d, ...s.dim); t.format = f; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; LU.tS1.value = t3(s.a, THREE.RGBAFormat); LU.tS2.value = t3(s.b, THREE.RGFormat); LU.uGMin.value.fromArray(dados.min).addScalar(-s.passo / 2); LU.uGTam.value.set(...s.dim.map((d) => 1 / (d * s.passo))); LU.uGIEsc.value = dados.escala;
     this.matDist = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, uniforms: { uO: { value: V() }, uPerto: { value: 0 } }, vertexShader: 'varying vec3 w; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: 'varying vec3 w; uniform vec3 uO; uniform float uPerto; void main(){ if(distance(w,uO)<uPerto) discard; gl_FragColor=vec4(distance(w,uO),0.,0.,1.); }' });
-    this.matOct = new THREE.ShaderMaterial({ depthFunc: THREE.AlwaysDepth, colorWrite: false, toneMapped: false, uniforms: { tC: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 u; uniform samplerCube tC; void main(){ vec2 p=u*2.-1.; vec3 d=vec3(p.x,-(1.-abs(p.x)-abs(p.y)),p.y); if(d.y>0.) d.xz=(1.-abs(d.zx))*vec2(d.x>=0.?1.:-1.,d.z>=0.?1.:-1.); float r=textureCube(tC,normalize(d)).r; gl_FragDepth=r<.01?1.:min(r/17.,1.); gl_FragColor=vec4(1.); }' });
+    this.matOct = new THREE.ShaderMaterial({ depthFunc: THREE.AlwaysDepth, colorWrite: false, toneMapped: false, uniforms: { tC: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 u; uniform samplerCube tC; void main(){ vec2 p=u*2.-1.; vec3 d=vec3(p.x,-(1.-abs(p.x)-abs(p.y)),p.y); if(d.y>0.) d.xz=(1.-abs(d.zx))*vec2(d.x>=0.?1.:-1.,d.z>=0.?1.:-1.); float r=textureCube(tC,normalize(d)).r; gl_FragDepth=r<.01?1.:min(r/15.,1.); gl_FragColor=vec4(1.); }' });
   }
   // O = lado do quadrinho fixo; os ao vivo tem o dobro
   tamanho(O, cena) {
@@ -79,7 +88,7 @@ export class Luminarias {
   quadro(x, y, t) { this.rt.viewport.set(x, y, t, t); this.rt.scissor.set(x, y, t, t); this.r.setRenderTarget(this.rt); }
   // sombra da pedra e dos objetos parados: refaz so quando o cenario muda
   fixas(cena) {
-    const { r, O } = this, cubo = new THREE.WebGLCubeRenderTarget(O, { format: THREE.RedFormat, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }), cc = new THREE.CubeCamera(0.05, 17, cubo); cc.layers.set(CAMADA.FIXA); const om = cena.overrideMaterial, bg = cena.background, cor = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); cena.background = null; r.setClearColor(0, 0); this.matOct.uniforms.tC.value = cubo.texture; cena.updateMatrixWorld();
+    const { r, O } = this, cubo = new THREE.WebGLCubeRenderTarget(O, { format: THREE.RedFormat, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }), cc = new THREE.CubeCamera(0.05, 15, cubo); cc.layers.set(CAMADA.FIXA); const om = cena.overrideMaterial, bg = cena.background, cor = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); cena.background = null; r.setClearColor(0, 0); this.matOct.uniforms.tC.value = cubo.texture; cena.updateMatrixWorld();
     for (const l of this.l) { this.matDist.uniforms.uO.value.set(l.x, l.y - 0.1, l.z); this.matDist.uniforms.uPerto.value = l.fixo ? 0.55 : 0; cc.position.copy(this.matDist.uniforms.uO.value); cena.overrideMaterial = this.matDist; cc.update(r, cena); cena.overrideMaterial = null; this.quadro((l.i % 4) * O, Math.floor(l.i / 4) * O, O); r.clear(); this.quad.material = this.matOct; this.quad.render(r); }
     cena.overrideMaterial = om; cena.background = bg; r.setClearColor(cor, al); r.setRenderTarget(null); cubo.dispose(); LU.tAtlas.value = this.rt.depthTexture; this.n = 0;
   }
@@ -92,7 +101,7 @@ export class Luminarias {
     this.slots.forEach((s, k) => s.l && LU.uLS.value[s.l.i].set(k, s.w, 0, 0));
   }
   // luz que chega num ponto (para colorir poeira e respingos)
-  chega(p) { let e = 0; for (const l of this.l) { const d = l.luz.distanceTo(p); if (d < 17) e += (l.forca * l.pisca * Math.max(0, 1 - (d / 17) ** 4) ** 2) / Math.max(d, 0.7) ** 1.6; } return e; }
+  chega(p) { let e = 0; for (const l of this.l) { const d = l.luz.distanceTo(p); if (d < 15) e += (l.forca * l.pisca * Math.max(0, 1 - (d / 15) ** 4) ** 2) / Math.max(d, 0.7) ** 1.6; } return e; }
   desenha(cena) {
     const { r, O } = this; this.n++; const bg = cena.background, env = cena.environment; cena.overrideMaterial = this.matS; cena.background = null; cena.environment = null;
     this.slots.forEach((s, k) => { if (!s.l || (!s.novo && k > 0 && (this.n + k) % (this.nSlots > 3 ? 3 : 2))) return; s.novo = false; const c = this.cam, perto = s.l.fixo ? 0.55 : 0.22; if (c.near !== perto) { c.near = perto; c.updateProjectionMatrix(); } c.position.copy(s.l.luz); c.lookAt(c.position.x, c.position.y - 1, c.position.z); c.updateMatrixWorld(); LU.uDM.value[k].copy(this.vies).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); this.quadro(O * 4 + (k % 2) * O * 2, Math.floor(k / 2) * O * 2, O * 2); r.clear(); r.render(cena, c); });

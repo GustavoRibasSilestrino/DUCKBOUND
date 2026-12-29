@@ -1,17 +1,19 @@
 // Modelos gigantes (Tripo, ~5 milhoes de triangulos) -> pecas separadas e leves, mantendo a UV e a textura de fabrica.
-// uso: node blender/itens_1_reduz.mjs MODELO.glb PASTA_TEMP NOME TRIANGULOS_POR_PECA [junto] [fora=x:z:raio:y;...] [chao=Y] [fundo=Z]
+// uso: node blender/itens_1_reduz.mjs MODELO.glb PASTA_TEMP NOME TRIANGULOS_POR_PECA [junto] [fora=x:z:raio:y;...] [chao=Y] [fundo=Z] [grupos] [alvos=a:b:...]
+// grupos: le PASTA_TEMP/NOME_grupo.bin (itens_0_grupos.py) em vez de separar pela silhueta; alvos: triangulos de cada peca
 // fora/chao/fundo recortam o original antes de reduzir: tira cilindros acima de y, o que esta abaixo de Y e o que esta atras de Z
-import { openSync, readSync, writeFileSync } from 'node:fs';
+import { openSync, readSync, readFileSync, writeFileSync } from 'node:fs';
 import { MeshoptSimplifier as MS } from 'three/addons/libs/meshopt_simplifier.module.js';
-const [, , ARQ, TMP, NOME, ALVO, ...op] = process.argv, t0 = Date.now(), diz = (...a) => console.log(...a, ((Date.now() - t0) / 1000).toFixed(1) + 's'); await MS.ready;
+const [, , ARQ, TMP, NOME, , ...op] = process.argv, t0 = Date.now(), diz = (...a) => console.log(...a, ((Date.now() - t0) / 1000).toFixed(1) + 's'); await MS.ready;
 const h = openSync(ARQ, 'r'), le = (n, p) => { const b = new ArrayBuffer(n); let o = 0; while (o < n) o += readSync(h, new Uint8Array(b, o, Math.min(n - o, 1 << 28)), 0, Math.min(n - o, 1 << 28), p + o); return b; }, nj = new DataView(le(4, 12)).getUint32(0, true), g = JSON.parse(Buffer.from(le(nj, 20))), base = 28 + nj;
 const pr = g.meshes[0].primitives[0], ac = (i, c, T) => { const a = g.accessors[i], v = g.bufferViews[a.bufferView]; if (v.byteStride && v.byteStride !== c * T.BYTES_PER_ELEMENT) throw new Error('intercalado'); return new T(le(a.count * c * T.BYTES_PER_ELEMENT, base + (v.byteOffset ?? 0) + (a.byteOffset ?? 0))); };
 const P = ac(pr.attributes.POSITION, 3, Float32Array), N = ac(pr.attributes.NORMAL, 3, Float32Array), T = ac(pr.attributes.TEXCOORD_0, 2, Float32Array), nv = P.length / 3; let I = ac(pr.indices, 1, Uint32Array); diz('lido', nv, I.length / 3);
 { const v = (k) => op.find((o) => o.startsWith(k + '='))?.slice(k.length + 1), cil = (v('fora') ?? '').split(';').filter(Boolean).map((s) => s.split(':').map(Number)), chao = +(v('chao') ?? -9), fundo = +(v('fundo') ?? -9);
   if (cil.length || chao > -9 || fundo > -9) { let w = 0; const J = new Uint32Array(I.length); for (let i = 0; i < I.length; i += 3) { const m = (c) => (P[I[i] * 3 + c] + P[I[i + 1] * 3 + c] + P[I[i + 2] * 3 + c]) / 3, x = m(0), y = m(1), z = m(2); if (y < chao || z < fundo || cil.some(([a, b, r, h]) => y > h && Math.hypot(x - a, z - b) < r)) continue; J.set(I.subarray(i, i + 3), w); w += 3; } I = J.slice(0, w); diz('recorte', w / 3); } }
 // pecas: mancha ligada no plano do catalogo (x, y)
-let grupo = new Int32Array(nv), n = 1;
-if (!op.includes('junto')) {
+let grupo = new Int32Array(nv), n = 1; const alvos = op.find((o) => o.startsWith('alvos='))?.slice(6).split(':').map(Number);
+if (op.includes('grupos')) { const b = readFileSync(`${TMP}/${NOME}_grupo.bin`); grupo = new Int32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); n = 1; for (const k of grupo) if (k >= n) n = k + 1; let w = 0; const J = new Uint32Array(I.length); for (let i = 0; i < I.length; i += 3) { const a = [grupo[I[i]], grupo[I[i + 1]], grupo[I[i + 2]]]; if (Math.min(...a) < 0) continue; J.set(I.subarray(i, i + 3), w); w += 3; } I = J.slice(0, w); diz('grupos', n, w / 3); }
+else if (!op.includes('junto')) {
   const Q = 0.0016, W = Math.ceil(1.4 / Q), H = Math.ceil(1.1 / Q), m = new Uint8Array(W * H), cel = (v) => Math.floor((P[v * 3] + 0.7) / Q) + W * Math.floor((P[v * 3 + 1] + 0.03) / Q); for (let v = 0; v < nv; v++) m[cel(v)] = 1;
   const d = m.slice(); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (!m[i] && (m[i - 1] || m[i + 1] || m[i - W] || m[i + W])) d[i] = 1; } const id = new Int32Array(W * H).fill(-1), tam = []; n = 0;
   for (let s = 0; s < d.length; s++) { if (!d[s] || id[s] >= 0) continue; const p = [s]; id[s] = n; let c = 0; while (p.length) { const i = p.pop(); c++; for (const k of [i - 1, i + 1, i - W, i + W]) if (d[k] && id[k] < 0) { id[k] = n; p.push(k); } } tam.push(c); n++; } for (let v = 0; v < nv; v++) grupo[v] = id[cel(v)]; diz('pecas', n, tam.join(' '));
@@ -20,7 +22,7 @@ const A = new Float32Array(nv * 5); for (let v = 0; v < nv; v++) { A[v * 5] = N[
 const conta = new Uint32Array(n); for (let i = 0; i < I.length; i += 3) conta[grupo[I[i]]] += 3; const lista = Array.from({ length: n }, (_, k) => new Uint32Array(conta[k])), w = new Uint32Array(n); for (let i = 0; i < I.length; i += 3) { const k = grupo[I[i]]; lista[k].set(I.subarray(i, i + 3), w[k]); w[k] += 3; }
 const pecas = []; const ps = [], ns = [], us = [], is = []; let total = 0;
 for (let k = 0; k < n; k++) {
-  if (lista[k].length < 3000) continue; const mapa = new Map(), loc = new Uint32Array(lista[k].length); const re = new Int32Array(nv).fill(-1); let q = 0; for (let i = 0; i < loc.length; i++) { const v = lista[k][i]; if (re[v] < 0) re[v] = q++; loc[i] = re[v]; }
+  if (lista[k].length < 3000) continue; const ALVO = alvos?.[k] ?? +process.argv[5]; const mapa = new Map(), loc = new Uint32Array(lista[k].length); const re = new Int32Array(nv).fill(-1); let q = 0; for (let i = 0; i < loc.length; i++) { const v = lista[k][i]; if (re[v] < 0) re[v] = q++; loc[i] = re[v]; }
   const p = new Float32Array(q * 3), a = new Float32Array(q * 5); for (let v = 0; v < nv; v++) if (re[v] >= 0) { p.set(P.subarray(v * 3, v * 3 + 3), re[v] * 3); a.set(A.subarray(v * 5, v * 5 + 5), re[v] * 5); }
   let [r, e] = MS.simplifyWithAttributes(loc, p, 3, a, 5, [0.25, 0.25, 0.25, 1.5, 1.5], null, Math.min(loc.length, 12 * ALVO * 3), 1, ['Prune']); const meio = r; [r, e] = MS.simplifyWithAttributes(meio, p, 3, a, 5, [0.2, 0.2, 0.2, 0.8, 0.8], null, ALVO * 3, 1, ['Prune']); if (r.length < ALVO * 1.5) [r, e] = MS.simplifyWithAttributes(meio, p, 3, a, 5, [0.2, 0.2, 0.2, 0.8, 0.8], null, ALVO * 3, 1, []); // peca feita de muitas partes soltas: nao poda
   const min = [9, 9, 9], max = [-9, -9, -9], u = new Map(); const ini = ps.length / 3, i0 = is.length; for (const v of r) { let i = u.get(v); if (i === undefined) { i = u.size; u.set(v, i); for (let c = 0; c < 3; c++) { ps.push(p[v * 3 + c]); ns.push(a[v * 5 + c]); min[c] = Math.min(min[c], p[v * 3 + c]); max[c] = Math.max(max[c], p[v * 3 + c]); } us.push(a[v * 5 + 3], a[v * 5 + 4]); } is.push(ini + i); }

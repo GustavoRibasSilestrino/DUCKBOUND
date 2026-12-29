@@ -32,13 +32,20 @@ const SUPERFICIES = {
     cor=mix(vec3(.55,.185,.075),vec3(.80,.36,.16),faixa); cor=mix(cor,vec3(.88,.56,.33),smoothstep(.78,.96,h21(vec2(ic,17.)))*.8);
     cor*=.80+.60*fino+.22*degrau; cor=mix(cor*.55,cor,mix(1.,racha,.6)); cor*=.93+.14*cel.y;
     rug=.80+.16*fino-.12*degrau;` },
-  caverna: { forca: 6.5, corpo: /* glsl */ `
-    // rocha de caverna: faces lascadas em dois tamanhos, grao mineral e fendas so em algumas manchas
-    float w=fbm(uv*vec2(3.),vec2(3.))*uDist; vec2 a=celula(uv*vec2(5.)+w*.9,vec2(5.)),b=celula(uv*vec2(13.)+w*1.6+3.,vec2(13.)); float fino=fbm(uv*vec2(16.),vec2(16.)),gr=fbm(uv*72.,vec2(72.)),lisa=smoothstep(-.1,.35,gn(uv*3.+7.,vec2(3.)));
-    float onde=smoothstep(.02,.34,gn(uv*2.+5.,vec2(2.))+.35*gn(uv*7.,vec2(7.))); float f1=mix(mix(.86,1.,smoothstep(.0,.20,a.x)),smoothstep(.0,.07,a.x),onde),f2=mix(1.,smoothstep(.0,.13,b.x),.25+.5*onde); vec2 q=fract(uv*5.+w*.9)-.5; float inc=dot(q,vec2(h21(vec2(a.y,2.)),h21(vec2(a.y,7.)))-.5);
-    h=.30*a.y+.40*inc+.13*f1+.17*b.y*(1.-lisa*.6)+.06*f2+.30*fino+.09*gr+.02;
-    cor=mix(vec3(.24,.225,.215),vec3(.46,.41,.355),clamp(.35+.5*a.y+.8*fino,0.,1.)); cor=mix(cor,vec3(.34,.37,.40),b.y*.35); cor=mix(cor,vec3(.55,.40,.25),smoothstep(.80,.97,b.y)*.45); cor*=mix(.55,1.,f1)*mix(.80,1.,f2); cor*=.90+.42*gr;
-    rug=.74+.22*fino-.14*lisa;` },
+  caverna: { forca: 5, corpo: /* glsl */ `
+    // pedra de desenho: placas grandes e chapadas, risco de nanquim na emenda, filete claro na quina e umas pinceladas
+    float w=fbm(uv*vec2(3.),vec2(3.))*uDist; vec2 a=celula(uv*vec2(4.)+w*.55,vec2(4.)),b=celula(uv*vec2(9.)+w*.8+3.,vec2(9.)); float onde=smoothstep(.0,.22,gn(uv*3.+5.,vec2(3.))),manch=gn(uv*2.+1.,vec2(2.)); vec2 q=fract(uv*4.+w*.55)-.5; float inc=dot(q,vec2(h21(vec2(a.y,2.)),h21(vec2(a.y,7.)))-.5);
+    float falha=smoothstep(-.12,.10,gn(uv*11.,vec2(11.))),tr1=1.-smoothstep(.012,.050,a.x),tr2=(1.-smoothstep(.010,.040,b.x))*onde*falha,quina=smoothstep(.045,.070,a.x)*(1.-smoothstep(.085,.150,a.x)),quina2=smoothstep(.04,.06,b.x)*(1.-smoothstep(.07,.12,b.x))*onde;
+    float tom=clamp(.42+.42*(a.y-.5)+.75*inc+.16*(b.y-.5)*onde+.25*manch,0.,1.)*4.,pint=(floor(tom)+smoothstep(.30,.70,fract(tom)))/4.; vec2 pr=uv*vec2(7.,34.)+vec2(w*4.,w*9.); float pincel=smoothstep(.10,.34,gn(pr,vec2(7.,34.)))*smoothstep(-.05,.2,gn(uv*5.+9.,vec2(5.)));
+    h=clamp(.42+.34*(a.y-.5)+.52*inc+.12*(b.y-.5)*onde-.16*tr1-.10*tr2+.03*pincel,0.,1.);
+    cor=mix(vec3(.150,.215,.205),vec3(.440,.515,.420),pint); cor=mix(cor,vec3(.34,.40,.48),step(.78,h21(vec2(a.y,13.)))*.45); cor*=1.-.20*pincel; cor=mix(cor,vec3(.60,.68,.54),quina*.50*falha+quina2*.28*falha); cor=mix(cor,vec3(.035,.055,.060),tr1*.86*mix(.55,1.,falha)+tr2*.66);
+    rug=.86-.10*quina;` },
+  ferro: { forca: 3.2, corpo: /* glsl */ `
+    // ferro velho: casca de forja, ferrugem em manchas e furos, riscos claros. rug alto = ferrugem
+    float w=fbm(uv*4.,vec2(4.))*uDist,gr=fbm(uv*64.,vec2(64.)),md=fbm(uv*14.+3.,vec2(14.)); vec2 f=celula(uv*38.+w*2.,vec2(38.)); float furo=(1.-smoothstep(.05,.42,1.-f.x))*step(.72,f.y); float fe=smoothstep(-.02,.30,fbm(uv*5.+w*1.4,vec2(5.))+.45*md+.25*gr); fe=max(fe,furo*.8);
+    float r1=smoothstep(.955,1.,1.-abs(gn(uv*vec2(5.,90.)+w*3.,vec2(5.,90.)))*1.5)*smoothstep(.05,.3,gn(uv*6.+2.,vec2(6.))),r2=smoothstep(.96,1.,1.-abs(gn(uv.yx*vec2(4.,70.)+w*5.,vec2(4.,70.)))*1.5)*smoothstep(.1,.3,gn(uv*7.+8.,vec2(7.))),ris=max(r1,r2)*(1.-fe);
+    h=.45+.16*md+.12*gr+.12*fe+.10*gr*fe-.30*furo-.10*ris; cor=mix(vec3(.235,.225,.220)*(1.+.5*md),mix(vec3(.150,.055,.022),vec3(.46,.205,.070),clamp(.5+1.1*gr+.7*md,0.,1.)),fe); cor=mix(cor,vec3(.62,.60,.57),ris*.8);
+    rug=mix(.42+.20*md-.14*ris,.93,fe);` },
   areia: { forca: 2.6, corpo: /* glsl */ `
     float w=fbm(uv*vec2(3.,4.),vec2(3.,4.))*uDist; float f=uv.y*22.+uv.x*3.+w*9.; float on=pow(.5+.5*sin(f*6.28318),1.5);
     float mas=smoothstep(-.15,.25,gn(uv*3.,vec2(3.))); float gr=fbm(uv*60.,vec2(60.)); vec2 ped=celula(uv*26.,vec2(26.)); float seixo=smoothstep(.18,.5,ped.x)*step(.90,ped.y);
@@ -54,12 +61,13 @@ const SUPERFICIES = {
     float big=fbm(uv*3.,vec2(3.)); h=.62*s+.30*big+.2;
     cor=mix(vec3(.17,.27,.055),vec3(.34,.48,.10),clamp(s*1.05+big*.3,0.,1.)); cor=mix(cor,mix(vec3(.30,.46,.13),vec3(.50,.52,.15),m),.45*s); cor*=.92+.16*pt;
     rug=.88-.16*s;` },
-  madeira: { forca: 3.6, corpo: /* glsl */ `
-    float w=fbm(uv*vec2(2.,5.),vec2(2.,5.))*uDist; float an=gn(vec2(uv.x*2.+w*.4,uv.y*14.+w*2.5),vec2(2.,14.)); float veio=.5+.5*sin((an*3.+uv.y*10.)*6.28318);
-    float fib=fbm(uv*vec2(8.,120.),vec2(8.,120.)); vec2 no=celula(uv*vec2(3.,5.)+vec2(0.,w*.4),vec2(3.,5.)); float racha=(1.-smoothstep(.0,.10,abs(gn(uv*vec2(3.,34.),vec2(3.,34.))-.02)))*smoothstep(.0,.35,gn(uv*4.,vec2(4.)));
-    h=.32*veio+.36*fib+.35-.55*racha;
-    cor=mix(vec3(.27,.135,.062),vec3(.60,.36,.185),clamp(.45+.35*veio+.7*fib,0.,1.)); cor*=1.-.55*racha; cor*=.86+.28*no.y;
-    rug=.70+.20*fib+.10*racha-.10*veio;` },
+  madeira: { forca: 4.2, corpo: /* glsl */ `
+    // madeira serrada e gasta de tempo: aneis, nos, fibras finas, rachas compridas e cinza de sol velho
+    float w=fbm(uv*vec2(2.,6.),vec2(2.,6.))*uDist; vec2 nq=uv*vec2(2.,4.),ni=floor(nq),nf=nq-ni-.5; vec2 np=(h22(mod(ni,vec2(2.,4.))+21.)-.5)*.5; float tem=step(.45,h21(mod(ni,vec2(2.,4.))+5.)); vec2 nd=(nf-np)*vec2(1.,1.7); float nr=length(nd),no=tem*exp(-nr*nr*46.);
+    float an=uv.y*13.+w*2.2+no*2.4*sign(nd.y+.001)+1.3*gn(vec2(uv.x*2.,uv.y*6.),vec2(2.,6.)); float fa=fract(an),anel=smoothstep(.0,.62,fa)*(1.-smoothstep(.80,1.,fa)); float fib=fbm(uv*vec2(9.,190.)+vec2(0.,w*3.),vec2(9.,190.)),fib2=fbm(uv*vec2(4.,60.),vec2(4.,60.)); float mr=gn(uv*vec2(2.,26.)+vec2(w*.8,w*2.),vec2(2.,26.)); float racha=(1.-smoothstep(.0,.055,abs(mr)))*smoothstep(.02,.30,gn(uv*vec2(3.,5.)+4.,vec2(3.,5.)));
+    float serra=.5+.5*sin((uv.x*46.+w*1.5)*6.28318); h=.46+.13*anel+.30*fib+.16*fib2-.46*racha-.10*no+.025*serra;
+    cor=mix(vec3(.175,.098,.050),vec3(.475,.300,.165),clamp(.30+.42*anel+.95*fib+.5*fib2,0.,1.)); float cinza=smoothstep(-.12,.30,fbm(uv*3.+2.,vec2(3.))+.35*fib2); cor=mix(cor,vec3(.335,.300,.255)*(.72+.9*fib+.3*anel),cinza*.55); cor=mix(cor,vec3(.075,.036,.018),clamp(no*1.25,0.,.9)); cor=mix(cor,vec3(.020,.012,.008),racha*.93);
+    rug=.80+.16*fib+.06*cinza-.10*anel;` },
 };
 
 const quadro = (uniforms, corpo, defines = {}) => new THREE.ShaderMaterial({ uniforms, defines, vertexShader: VERT, fragmentShader: `varying vec2 vUv;\n${corpo}`, depthTest: false, depthWrite: false, toneMapped: false });

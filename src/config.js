@@ -1,6 +1,6 @@
 // Todos os ajustes graficos do jogo moram aqui. O painel (tecla G) edita este objeto ao vivo; cada lugar tem o seu padrao.
 export const PADRAO = { // vale para o oasis e serve de base para os outros lugares
-  qualidade: { nivel: 'auto', escala: 1, adaptativa: true },
+  qualidade: { nivel: 'auto', escala: 1, adaptativa: true }, controles: { ataque: 'KeyF', mouse: true },
   sol: { intensidade: 4.6, cor: '#ffdcae', sombra: true },
   ceu: { ligado: true, brilho: 1, luzAmbiente: 0.85, disco: 26 },
   pendentes: { intensidade: 27, cor: '#ffc07a', rebatida: 1.05, escuro: 0.4, sombra: true, balanco: 1, chama: 1 },
@@ -9,7 +9,7 @@ export const PADRAO = { // vale para o oasis e serve de base para os outros luga
   reflexo: { ligado: true, forca: 1, ondas: 0.5, particulas: true },
   particulas: { ligado: true, poeira: 1, vagalumes: 1, goteiras: 1, brilho: 1 },
   volumetrica: { ligado: true, forca: 1, densidade: 0.4, foco: 0.66, poeira: 0.85 },
-  nevoa: { ligado: true, densidade: 0.45, cor: '#e9c19a' },
+  nevoa: { ligado: true, densidade: 0.45, cor: '#e9c19a', longe: 0.35 },
   bloom: { ligado: true, forca: 0.5, limiar: 1.15, raio: 0.72 },
   motionBlur: { ligado: true, forca: 0.55, maximo: 0.028 },
   cor: {
@@ -19,9 +19,9 @@ export const PADRAO = { // vale para o oasis e serve de base para os outros luga
 };
 export const LUGARES = {
   oasis: {},
-  caverna: { // escuro de verdade, chama quente contra pedra fria
-    superficie: { normal: 1.15, roughMin: 0.3, molhado: 1 }, reflexo: { ondas: 0.16 }, volumetrica: { forca: 0.6, densidade: 0.55, poeira: 0.75 }, nevoa: { densidade: 0.8, cor: '#0c1a2a' }, bloom: { forca: 0.7, limiar: 1.05, raio: 0.78 },
-    cor: { exposicao: 0.98, temperatura: -0.02, contraste: 1.13, saturacao: 1.08, vibracao: 0.14, sombras: '#5f7fae', luzes: '#90836f', vinheta: 0.38, grao: 0.02, aberracao: 0.0013 },
+  caverna: { // escura, esverdeada e em traco de desenho: chama quente contra musgo, cogumelos e cristais; neblina verde ao longe
+    pendentes: { intensidade: 23, escuro: 0.22 }, superficie: { normal: 0.9, roughMin: 0.34, molhado: 1 }, reflexo: { ondas: 0.2 }, volumetrica: { forca: 0.6, densidade: 0.55, poeira: 0.75 }, nevoa: { densidade: 4.2, cor: '#0f3a30', longe: 0.75 }, bloom: { forca: 0.72, limiar: 1, raio: 0.8 },
+    cor: { exposicao: 0.96, temperatura: -0.04, tinta: -0.22, contraste: 1.12, saturacao: 1.14, vibracao: 0.2, sombras: '#4c9478', luzes: '#8f8a68', vinheta: 0.42, grao: 0.012, aberracao: 0.001 },
   },
 };
 
@@ -34,13 +34,13 @@ export const PRESETS_COR = {
 
 // lampada = lado do quadro de sombra de cada pendente; slots = pendentes com sombra ao vivo; cone = amostras da luz volumetrica por pendente; pixels = resolucao interna de partida
 export const NIVEIS = {
-  leve: { pixels: 5e5, dpr: 0.75, msaa: 0, sombra: 1024, reflexo: 0.3, vol: 4, passos: 12, blur: 5, bloom: 5, grama: 0.35, aniso: 2, lampada: 192, slots: 2, cone: 4 },
-  medio: { pixels: 7e5, dpr: 0.9, msaa: 0, sombra: 2048, reflexo: 0.42, vol: 3, passos: 16, blur: 7, bloom: 6, grama: 0.7, aniso: 4, lampada: 320, slots: 3, cone: 5 },
+  leve: { leve: true, pixels: 5e5, dpr: 0.75, msaa: 0, sombra: 1024, reflexo: 0.3, vol: 4, passos: 12, blur: 5, bloom: 5, grama: 0.35, aniso: 2, lampada: 192, slots: 2, cone: 4 },
+  medio: { leve: true, pixels: 7e5, dpr: 0.9, msaa: 0, sombra: 2048, reflexo: 0.42, vol: 3, passos: 16, blur: 7, bloom: 6, grama: 0.7, aniso: 4, lampada: 320, slots: 3, cone: 5 },
   alto: { pixels: 2.1e6, dpr: 1, msaa: 2, sombra: 2048, reflexo: 0.5, vol: 2, passos: 20, blur: 9, bloom: 6, grama: 1, aniso: 8, lampada: 448, slots: 4, cone: 6 },
   ultra: { dpr: 1.5, msaa: 4, sombra: 4096, reflexo: 0.8, vol: 2, passos: 36, blur: 14, bloom: 7, grama: 1, aniso: 16, lampada: 704, slots: 4, cone: 10 },
 };
 
-const CHAVE = 'duckbound.graficos.v2';
+const CHAVE = 'duckbound.graficos.v3';
 const copia = (o) => JSON.parse(JSON.stringify(o));
 function mescla(base, extra) {
   for (const k in extra) {
@@ -57,8 +57,8 @@ let lugar = 'caverna', guardado = {};
 try { guardado = JSON.parse(localStorage.getItem(CHAVE) || '{}') ?? {}; } catch { /* ajuste salvo invalido: fica o padrao */ }
 export const padraoDe = (l = lugar) => mescla(copia(PADRAO), copia(LUGARES[l]));
 export const cfg = padraoDe();
-function anota() { const d = difere(cfg, padraoDe()); guardado.qualidade = d.qualidade; delete d.qualidade; guardado[lugar] = d; }
-export function entraNoLugar(l, primeira = false) { if (!primeira) anota(); lugar = l; mescla(cfg, padraoDe(l)); mescla(cfg, { ...copia(guardado[l] ?? {}), qualidade: copia(guardado.qualidade ?? {}) }); }
+function anota() { const d = difere(cfg, padraoDe()); guardado.qualidade = d.qualidade; guardado.controles = d.controles; delete d.qualidade; delete d.controles; guardado[lugar] = d; }
+export function entraNoLugar(l, primeira = false) { if (!primeira) anota(); lugar = l; mescla(cfg, padraoDe(l)); mescla(cfg, { ...copia(guardado[l] ?? {}), qualidade: copia(guardado.qualidade ?? {}), controles: copia(guardado.controles ?? {}) }); }
 entraNoLugar(lugar, true);
 
 let espera = 0;

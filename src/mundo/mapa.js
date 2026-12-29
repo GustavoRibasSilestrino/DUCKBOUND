@@ -3,15 +3,15 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import * as G from './geo.js';
 import { altura, normalT, criaTerreno, sorteio, ruido2, fbm2, SOL, PLATOS } from './terreno.js';
-import { espalha, colisao } from './itens.js';
+import { espalha, colisao, criaBicos } from './itens.js';
 import { criaFolha, sombraFolha } from '../render/materiais.js';
 import { CAMADA } from '../render/pipeline.js';
 
 export const INICIO = new THREE.Vector3(0.6, 0, 33);
 const O = new THREE.Object3D(), V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
-export function criaMapa(cena, mats, cfg, { pedras, cactos, portal }) {
-  const rnd = sorteio(4), solidos = [], mapa = { lampioes: [], jangadas: [], estrelas: [], movel: [], grama: [] };
+export function criaMapa(cena, mats, cfg, { pedras, cactos, portal, ouro }) {
+  const rnd = sorteio(4), solidos = [], mapa = { lampioes: [], jangadas: [], bicos: [], movel: [], grama: [] };
   const add = (g, m, { solido = true, sombra = true, recebe = true, nome = '' } = {}) => { const o = new THREE.Mesh(g, m); o.castShadow = sombra; o.receiveShadow = recebe; o.name = nome; cena.add(o); if (solido) solidos.push(g); return o; };
   const inst = (g, m, lista, { solido = null, sombra = true, camada, prof } = {}) => { if (!lista.length) return null; const o = new THREE.InstancedMesh(g, m, lista.length); lista.forEach((l, i) => { O.position.set(l.x, l.y, l.z); O.rotation.set(l.rx ?? 0, l.a ?? 0, l.rz ?? 0); if (l.n) { O.quaternion.setFromUnitVectors(Y, l.n); O.rotateY(l.a ?? 0); } typeof l.s === 'number' ? O.scale.setScalar(l.s) : O.scale.set(...l.s); O.updateMatrix(); o.setMatrixAt(i, O.matrix); if (solido) { const c = solido.clone(); c.applyMatrix4(O.matrix); solidos.push(c); } }); o.castShadow = sombra; o.receiveShadow = true; if (prof) o.customDepthMaterial = prof; if (camada !== undefined) o.layers.set(camada); o.computeBoundingSphere(); cena.add(o); return o; };
   const livre = []; const reserva = (x, z, r) => livre.push([x, z, r]); const cabe = (x, z, r = 0) => livre.every(([a, b, c]) => Math.hypot(x - a, z - b) > c + r);
@@ -77,11 +77,11 @@ export function criaMapa(cena, mats, cfg, { pedras, cactos, portal }) {
   const set = Array.from({ length: 14 }, () => []); for (let i = 0, n = 0; i < 60000 && n < 11500; i++) { const a = rnd() * 6.283, r = 18 + Math.sqrt(rnd()) * 36, x = Math.cos(a) * r, z = Math.sin(a) * r, y = altura(x, z); if (y < 0.28 || y > 3.6) continue; const d = fbm2(x * 0.075 + 3, z * 0.075, 3) + 0.42 - Math.abs(y - 1.1) * 0.24 - (r > 42 ? (r - 42) * 0.05 : 0); if (d < rnd() * 0.7 || normalT(x, z).y < 0.9 || Math.abs(x) < 1.4 && z > 20 && z < 29 || Math.hypot(x - px, z - pz) < 3.1) continue; set[Math.floor((a / 6.2832) * 14) % 14].push({ x, y: y - 0.02, z, a: rnd() * 6.3, s: (0.7 + rnd() * 0.75) * (0.75 + d * 0.5) }); n++; }
   const gt = G.tufo(3, 7, 0.46); set.forEach((l) => { const m = inst(gt, fGrama, l, { sombra: false, camada: CAMADA.SEM_REFLEXO }); if (m) { m.userData.total = l.length; mapa.grama.push(m); } });
 
-  // ---------- estrelas de xerife ----------
-  const ge = G.estrela(), me = new THREE.MeshStandardMaterial({ color: 0xffb52e, metalness: 1, roughness: 0.24, emissive: 0xff8a10, emissiveIntensity: 0.55 }); const es = (x, y, z) => mapa.estrelas.push({ p: new THREE.Vector3(x, y, z), viva: true, s: 1 });
+  // ---------- bicos de ouro ----------
+  const es = (x, y, z) => mapa.bicos.push({ p: new THREE.Vector3(x, y, z), viva: true, s: 1 });
   for (const z of [22, 17, 12]) es(0, cais + 1.05, z); es(-4, altura(-4, -2) + 1, -2); es(-7.6, altura(-7.6, -2.4) + 1, -2.4); degraus.forEach(([x, y, z]) => es(x, y + 1.15, z)); for (const t of [0.40, 0.5, 0.60]) { const a = Math.PI * t; es(C0.x - Math.cos(a) * 11.5 * perp.x, TOPO + 2.9, C0.z - Math.cos(a) * 11.5 * perp.z); }
   for (const p of PLATOS) { es(p.x, altura(p.x, p.z) + 1, p.z); es(p.x + p.r * 0.5, altura(p.x + p.r * 0.5, p.z + 1) + 1, p.z + 1); } const pg = pp(0.6, 1.2, -0.4); es(...pg); for (const [x, z] of [[-20, 30], [25, 32], [-30, 14], [14, -34]]) es(x, altura(x, z) + 1, z);
-  mapa.mEst = new THREE.InstancedMesh(ge, me, mapa.estrelas.length); mapa.mEst.castShadow = true; mapa.mEst.frustumCulled = false; cena.add(mapa.mEst);
+  const bicos = criaBicos(cena, mapa.bicos, ouro, { luz: 0.4 });
 
   // ---------- colisao: tudo que e solido vira uma malha so com arvore BVH ----------
   const col = colisao(solidos); mapa.bvh = new MeshBVH(col, { maxLeafSize: 8 }); mapa.triangulos = col.attributes.position.count / 3;
@@ -89,7 +89,7 @@ export function criaMapa(cena, mats, cfg, { pedras, cactos, portal }) {
   mapa.passo = (t, dt, pos) => {
     rotor.rotation.z -= dt * (2.6 + 1.1 * Math.sin(t * 0.21)); cab.rotation.y = -0.75 + 0.10 * Math.sin(t * 0.17);
     for (const j of mapa.jangadas) { const k = 0.5 - 0.5 * Math.cos((t / j.per + j.f) * Math.PI * 2), x = j.a[0] + (j.b[0] - j.a[0]) * k, z = j.a[1] + (j.b[1] - j.a[1]) * k, y = 0.10 + 0.035 * Math.sin(t * 1.3 + j.f * 9) - (j.peso ?? 0) * 0.09; j.vel.set(x - j.m.position.x, y - j.m.position.y, z - j.m.position.z); j.m.position.set(x, y, z); j.m.rotation.set(0.018 * Math.sin(t * 1.1 + j.f * 5), 0, 0.018 * Math.cos(t * 0.9)); }
-    mapa.estrelas.forEach((e, i) => { if (!e.viva) e.s = Math.max(0, e.s - dt * 5); O.position.copy(e.p); O.position.y += 0.10 * Math.sin(t * 2 + i); O.rotation.set(0, t * 1.9 + i * 0.7, 0); O.scale.setScalar(Math.max(1e-4, e.s)); O.updateMatrix(); mapa.mEst.setMatrixAt(i, O.matrix); }); mapa.mEst.instanceMatrix.needsUpdate = true;
+    bicos.passo(t, dt);
     const pis = 1 + 0.07 * Math.sin(t * 11) + 0.05 * Math.sin(t * 17.3); mapa.pisca = pis; mapa.lampioes.sort((a, b) => (a.x - pos.x) ** 2 + (a.z - pos.z) ** 2 - (b.x - pos.x) ** 2 - (b.z - pos.z) ** 2); mapa.luzes.forEach((l, i) => { const p = mapa.lampioes[i]; l.position.set(p.x, p.y, p.z); l.intensity = 9 * pis; }); mapa.lampioes.forEach((l) => (l.w = pis));
   };
   mapa.nivelGrama = (k) => mapa.grama.forEach((m) => (m.count = Math.round(m.userData.total * k))); return mapa;

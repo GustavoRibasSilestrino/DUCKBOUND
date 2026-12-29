@@ -9,7 +9,7 @@ const DEPTH = /* glsl */ `
 uniform highp sampler2D tDepth; uniform mat4 uInvVP; uniform vec3 uCam;
 vec3 mundo(vec2 uv,float d){ vec4 p=uInvVP*vec4(vec3(uv,d)*2.-1.,1.); return p.xyz/p.w; }`;
 
-export const CAMADA = { SEM_REFLEXO: 1, PARTICULAS: 2, SOMBRA: 3, FIXA: 4, MOVEL: 5 };
+export const CAMADA = { SEM_REFLEXO: 1, PARTICULAS: 2, SOMBRA: 3, FIXA: 4, MOVEL: 5, SO_REFLEXO: 6 };
 
 export class Pipeline {
   constructor(renderer, cfg, U, luzes) { // luzes = { LU, GLSL_LUZ } dos pendentes
@@ -69,9 +69,11 @@ export class Pipeline {
       void main(){ vec4 c=texture2D(tA,vUv); vec3 s=vec3(0.); float w=0.; for(int y=0;y<4;y++) for(int x=0;x<4;x++){ vec4 k=texture2D(tA,vUv+(vec2(x,y)-1.5+.5)*uPx); float q=exp(-abs(k.a-c.a)/(c.a*.06+.15)); s+=k.rgb*q; w+=q; } gl_FragColor=vec4(s/max(w,1e-3),c.a); }`);
 
     // --- composicao: nevoa de altura + luz volumetrica com ampliacao guiada pela profundidade ---
-    this.compMat = passe({ ...u, tCena: V(null), tVol: V(null), uVolPx: V(new THREE.Vector2()), uFrente: V(new THREE.Vector3()), uNev: V(0.4), uNevCor: V(new THREE.Color()), uVolLig: V(1) }, /* glsl */ `
-      ${DEPTH} uniform sampler2D tCena,tVol; uniform vec2 uVolPx; uniform vec3 uFrente,uNevCor,uSolDir,uSolCor; uniform float uNev,uVolLig;
+    this.compMat = passe({ ...u, tCena: V(null), tVol: V(null), uVolPx: V(new THREE.Vector2()), uFrente: V(new THREE.Vector3()), uNev: V(0.4), uNevCor: V(new THREE.Color()), uVolLig: V(1), uLonge: V(0), uPx: V(new THREE.Vector2()) }, /* glsl */ `
+      ${DEPTH} uniform sampler2D tCena,tVol; uniform vec2 uVolPx,uPx; uniform float uLonge; uniform vec3 uFrente,uNevCor,uSolDir,uSolCor; uniform float uNev,uVolLig;
       void main(){ vec3 c=texture2D(tCena,vUv).rgb; float d=texture2D(tDepth,vUv).r; vec3 P=mundo(vUv,d),D=P-uCam; float L=length(D); D/=L; float lin=min(L*dot(D,uFrente),900.); float mu=max(dot(D,uSolDir),0.);
+        // longe fica macio, como fundo pintado: so os pontos distantes sao borrados, e so com vizinhos tambem distantes
+        float lg=uLonge*smoothstep(17.,46.,lin); if(lg>.02){ vec3 s=c; float w=1.; for(int i=0;i<8;i++){ float a=float(i)*2.4+1.; vec2 q=vUv+vec2(cos(a),sin(a))*uPx*sqrt(float(i)+.7)*2.3*lg; float e=texture2D(tDepth,q).r,k=step(d-(1.-d)*.45,e); s+=min(texture2D(tCena,q).rgb,vec3(9.))*k; w+=k; } c=s/w; }
         if(d<.99999&&uNev>0.){ float k=.055; float h=abs(D.y)<1e-3?1.:(1.-exp(-k*D.y*L))/(k*D.y*L); float f=1.-exp(-uNev*.0062*max(L-9.,0.)*exp(-k*max(uCam.y,0.))*clamp(h,0.,3.)); vec3 nc=uNevCor*(.78+.10*D.y)+uSolCor*(.05*pow(mu,6.)+.06*pow(mu,40.)); c=mix(c,nc,clamp(f,0.,.94)); }
         if(uVolLig>.5){ vec2 q=vUv/uVolPx-.5,i=floor(q),f=q-i; vec3 s=vec3(0.); float w=0.; for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 o=vec2(x,y); vec4 k=texture2D(tVol,(i+o+.5)*uVolPx); vec2 b=mix(1.-f,f,o); float e=(b.x*b.y+.002)/(.02+abs(k.a-lin)/(lin*.08+.1)); s+=k.rgb*e; w+=e; } c+=s/w; }
         gl_FragColor=vec4(min(c,vec3(60.)),1.); }`);
@@ -133,7 +135,7 @@ export class Pipeline {
     this.mips.forEach((m, i) => m.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
   }
   // registra um objeto que se move, para o motion blur certo
-  movel(obj) { obj.traverse((o) => { if (!o.isMesh) return; o.layers.enable(CAMADA.MOVEL); const m = { o, ant: new THREE.Matrix4().copy(o.matrixWorld), ossos: null }; this.moveis.push(m);
+  movel(obj) { obj.traverse((o) => { if (!o.isMesh || o.name.startsWith('PatoLeve')) return; o.layers.enable(CAMADA.MOVEL); const m = { o, ant: new THREE.Matrix4().copy(o.matrixWorld), ossos: null }; this.moveis.push(m);
     o.onBeforeRender = (r, s, c, g, mat) => { if (mat !== this.velMat) return; mat.uniforms.uMAnt.value.copy(m.ant); mat.uniforms.tOssosAnt.value = m.ossos; mat.uniformsNeedUpdate = true; }; }); }
   _p(mat, rt) { this.r.setRenderTarget(rt); this.q.material = mat; this.q.render(this.r); }
 
@@ -152,7 +154,7 @@ export class Pipeline {
     const vo = c.volumetrica, usaV = vo.ligado && vo.forca > 0 && (!sol || sol.shadow.map?.depthTexture);
     if (usaV) { const vm = sol ? this.volMat : this.volCav, q = vm.uniforms; if (sol) { q.tSombra.value = sol.shadow.map.depthTexture; q.uSombraM.value.copy(sol.shadow.matrix); q.uG.value = vo.foco; this.lampioes.forEach((l, i) => i < 4 && q.uLamp.value[i].copy(l)); } q.uDens.value = vo.densidade; q.uForca.value = vo.forca; q.uPoeira.value = vo.poeira; q.uFrente.value.copy(fr);
       this._p(vm, this.vol); this.volBlur.uniforms.tA.value = this.vol.texture; this.volBlur.uniforms.uPx.value.set(1 / this.vol.width, 1 / this.vol.height); this._p(this.volBlur, this.vol2); }
-    let q = this.compMat.uniforms; q.tCena.value = this.cena.texture; q.tVol.value = this.vol2.texture; q.uVolPx.value.set(1 / this.vol.width, 1 / this.vol.height); q.uFrente.value.copy(fr); q.uNev.value = c.nevoa.ligado ? c.nevoa.densidade : 0; q.uNevCor.value.set(c.nevoa.cor); q.uVolLig.value = usaV ? 1 : 0; this._p(this.compMat, this.comp);
+    let q = this.compMat.uniforms; q.tCena.value = this.cena.texture; q.tVol.value = this.vol2.texture; q.uVolPx.value.set(1 / this.vol.width, 1 / this.vol.height); q.uFrente.value.copy(fr); q.uNev.value = c.nevoa.ligado ? c.nevoa.densidade : 0; q.uNevCor.value.set(c.nevoa.cor); q.uVolLig.value = usaV ? 1 : 0; q.uLonge.value = c.nevoa.ligado ? c.nevoa.longe : 0; q.uPx.value.set(1 / this.tam.x, 1 / this.tam.y); this._p(this.compMat, this.comp);
     let img = this.comp;
     if (mb) { q = this.mbMat.uniforms; q.tCor.value = img.texture; q.tVel.value = this.vel.texture; q.uForca.value = c.motionBlur.forca * Math.min(1.5, (1 / 60) / Math.max(dt, 1e-3)); q.uMax.value = c.motionBlur.maximo; q.uAsp.value = this.L / this.A; this._p(this.mbMat, this.blur); img = this.blur; }
     const b = c.bloom, usaB = b.ligado && b.forca > 0;

@@ -10,13 +10,13 @@ import { modelo, criaPortal } from './itens.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 export async function criaOasis({ r, cfg, U, mats, avisa, leve }) {
-  const cena = new THREE.Scene(); await avisa(0.2, 'Atravessando o portal…'); const [ceu, pedras, cactos] = await Promise.all([criaCeu(r, cena, U, leve), modelo('pedras'), modelo('cactos')]); await avisa(0.6, 'Abrindo o cânion…');
+  const cena = new THREE.Scene(); await avisa(0.2, 'Atravessando o portal…'); const [ceu, pedras, cactos, ouro] = await Promise.all([criaCeu(r, cena, U, leve), modelo('pedras'), modelo('cactos'), modelo('ouro')]); await avisa(0.6, 'Abrindo o cânion…');
   const sol = new THREE.DirectionalLight(0xffffff, 4); sol.castShadow = true; const sc = sol.shadow.camera; Object.assign(sc, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 190 }); sc.layers.enable(CAMADA.SEM_REFLEXO); sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.05; sol.shadow.radius = 1.6; cena.add(sol, sol.target);
-  const px = 0.6, pz = 42.5, portal = await criaPortal(cena, U, { x: px, y: altura(px, 37.6) - 0.78, z: pz, giro: -Math.PI / 2, destino: 'caverna', tinta: '#ffe2c4' }), mapa = criaMapa(cena, mats, cfg, { pedras, cactos, portal }), alt = mapaAltura(), lado = alt.userData.lado; mapa.portal = portal; mapa.fundo = (x, z) => (Math.hypot(x, z) < 37 ? altura(x, z) : 1); mapa.chao = altura;
+  const px = 0.6, pz = 42.5, portal = await criaPortal(cena, U, { x: px, y: altura(px, 37.6) - 0.78, z: pz, giro: -Math.PI / 2, destino: 'caverna', tinta: '#ffe2c4' }), mapa = criaMapa(cena, mats, cfg, { pedras, cactos, portal, ouro }), alt = mapaAltura(), lado = alt.userData.lado; mapa.portal = portal; mapa.fundo = (x, z) => (Math.hypot(x, z) < 37 ? altura(x, z) : 1); mapa.chao = altura;
   const g = new THREE.CircleGeometry(37, 72); g.rotateX(-Math.PI / 2); const lago = new Lago(r, cfg, U, { mapa: alt, escala: new THREE.Vector4(1 / lado, 1 / lado, 0.5, 0.5), geo: g, ceu }); cena.add(lago.malha); const part = new Particulas(cena, cfg, U, { altura }); let N = null;
   const eixoX = V(), eixoY = V(), f = V(), d = V(), base = new THREE.Matrix4().lookAt(SOL, V(), V(0, 1, 0)); base.extractBasis(eixoX, eixoY, f);
   return {
-    nome: 'oasis', cena, mapa, lago, part, sol, ceu, pocas: [new THREE.Box3(V(-32, -0.1, -32), V(32, 0.1, 32))], inicio: { pos: INICIO.clone(), giro: Math.PI, yaw: 0 }, volta: { pos: INICIO.clone(), giro: Math.PI, yaw: 0 }, festa: 'Todas as estrelas! O oásis está em boas asas.', dica: 'O oásis! Espaço duas vezes e segure para planar.',
+    nome: 'oasis', claro: 1.5, cena, mapa, lago, part, sol, ceu, pocas: [new THREE.Box3(V(-32, -0.1, -32), V(32, 0.1, 32))], inicio: { pos: INICIO.clone(), giro: Math.PI, yaw: 0 }, volta: { pos: INICIO.clone(), giro: Math.PI, yaw: 0 }, festa: 'Todos os bicos de ouro! O oásis está em boas asas.', dica: 'O oásis! Espaço duas vezes e segure para planar.',
     nivel(n) { N = n; if (sol.shadow.mapSize.x !== N.sombra) { sol.shadow.mapSize.set(N.sombra, N.sombra); sol.shadow.map?.depthTexture?.dispose(); sol.shadow.map?.dispose(); sol.shadow.map = null; } mapa.nivelGrama(N.grama); },
     passo(t, dt, pos) { mapa.passo(t, dt, pos); portal.passo(t, dt, pos, 0.55); },
     luz(cam, pos) {

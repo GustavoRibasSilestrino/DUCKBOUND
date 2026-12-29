@@ -12,10 +12,13 @@
   <canvas id="jogo" tabindex="0" aria-label="DUCKBOUND, jogo em 3D"></canvas>
 
   <div id="hud" hidden>
-    <div class="placar" aria-live="polite"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.500l4 8.700 9.500 1.100-7 6.400 1.900 9.400L16 23.400l-8.400 4.700 1.900-9.400-7-6.400 9.500-1.100z"/></svg><b id="n-estrelas">0</b><span id="n-total"></span></div>
+    <div class="placar" role="status" aria-label="Bicos de ouro"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="b2" d="M7 19c1 6 5 9 9 9s8-3 9-9z"/><path class="b1" d="M1.500 17.500C1.500 9 8 4 16 4s14.500 5 14.500 13.500c0 3.500-3 4.500-6 4-3-.5-5-2.500-8.500-2.500s-5.500 2-8.500 2.500c-3 .5-6-.5-6-4z"/><path class="b3" d="M12.500 9.500l-1.200 3M19.500 9.500l1.200 3"/></svg><b id="n-bicos">0</b><span id="n-total"></span></div>
+    <div class="folego" id="folego" aria-hidden="true"><span>Fôlego</span><i><b></b></i></div>
+    <div class="luta" id="luta" role="alert" hidden><strong>Preso na rede!</strong><p>Aperte <kbd id="luta-tecla">Espaço</kbd> bem rápido</p><i><b></b></i></div>
+    <div class="ataque" id="ataque" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><circle class="anel" cx="50" cy="50" r="45" pathLength="1"/></svg><img src="/hud/quack.webp" alt="" width="640" height="511"><kbd id="ataque-tecla">F</kbd></div>
     <p id="dica" class="dica"></p>
   </div>
-  <button id="b-luz" class="b-luz" type="button" hidden aria-expanded="false">Gráficos <kbd>G</kbd></button>
+  <button id="b-luz" class="b-luz" type="button" hidden aria-expanded="false">Ajustes <kbd>G</kbd></button>
 
   <main id="abertura">
     <h1>Duckbound</h1>
@@ -25,17 +28,20 @@
     <dl class="teclas" id="teclas" hidden>
       <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>andar; só <kbd>S</kbd> anda de costas</dd></div>
       <div><dt><kbd>Shift</kbd></dt><dd>correr</dd></div>
-      <div><dt><kbd>Espaço</kbd></dt><dd>pular, de novo no ar para bater asas, segurar para planar</dd></div>
+      <div><dt><kbd>Espaço</kbd></dt><dd>pular; no ar, mais um pulo; segurar plana</dd></div>
+      <div><dt><kbd id="t-tecla">F</kbd> ou clique</dt><dd>soltar o QUACK</dd></div>
       <div><dt>Mouse</dt><dd>olhar em volta</dd></div>
-      <div><dt><kbd>G</kbd></dt><dd>painel de gráficos</dd></div>
-      <div><dt><kbd>R</kbd></dt><dd>voltar ao começo</dd></div>
+      <div><dt><kbd>G</kbd></dt><dd>gráficos e controles</dd></div>
+      <div><dt><kbd>R</kbd></dt><dd>voltar ao último ponto salvo</dd></div>
     </dl>
+    <p class="nota" id="nota-controle" hidden>No controle: X pula e plana, quadrado solta o QUACK, R2 corre.</p>
   </main>
 
-  <div id="veu" role="status"><p id="veu-texto"></p></div>
+  <div id="veu" role="status"><i class="malha" aria-hidden="true"></i><p id="veu-texto"></p></div>
 
   <div id="toque" hidden>
     <div id="alavanca"><i></i></div>
+    <button id="t-grito" type="button" aria-label="Soltar o QUACK"><img src="/hud/quack.webp" alt="" width="640" height="511"></button>
     <button id="t-pulo" type="button" aria-label="Pular"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14l7-8 7 8M5 20l7-8 7 8" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
   <script type="module" src="/src/main.js"></script>

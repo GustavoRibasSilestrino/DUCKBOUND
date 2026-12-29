@@ -23,6 +23,20 @@ export function espalha(cena, pecas, mat, lista, { cel = 16, sombra = true, cama
 export const so = (g) => { const p = g.attributes.position, n = g.index ? g.index.count : p.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = g.index ? g.index.getX(i) : i; a[i * 3] = p.getX(k); a[i * 3 + 1] = p.getY(k); a[i * 3 + 2] = p.getZ(k); } return a; }; // so posicoes, sem indice
 export function colisao(geos) { const l = geos.map(so), a = new Float32Array(l.reduce((s, x) => s + x.length, 0)); let o = 0; for (const x of l) { a.set(x, o); o += x.length; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); return g; }
 
+// ---------- cordas: um cilindro fino entre dois pontos, todas numa malha so ----------
+export class Cordas {
+  constructor(cena, n, mat) { const g = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); g.translate(0, -0.5, 0); this.o = new THREE.InstancedMesh(g, mat, n); this.o.frustumCulled = false; this.o.name = 'cordas'; this.o.count = 0; cena.add(this.o); this.m = new THREE.Matrix4(); this.d = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); }
+  novo() { this.o.setMatrixAt(this.o.count, this.m.makeScale(0, 0, 0)); return this.o.count++; }
+  liga(i, a, b, r = 0.026) { const l = this.d.subVectors(b, a).length(); this.o.setMatrixAt(i, this.m.compose(a, this.q.setFromUnitVectors(BAIXO, this.d.divideScalar(l || 1)), this.s.set(r, l, r))); this.o.instanceMatrix.needsUpdate = true; }
+  some(i) { this.o.setMatrixAt(i, this.m.makeScale(0, 0, 0)); this.o.instanceMatrix.needsUpdate = true; }
+}
+const BAIXO = new THREE.Vector3(0, -1, 0);
+// ---------- bicos de ouro: o que o pato recolhe ----------
+export function criaBicos(cena, lista, ouro, { veste = (m) => m, luz = 0.1, camadas = [] } = {}) {
+  const o = new THREE.InstancedMesh(ouro.pecas[0].geo, veste(Object.assign(ouro.mat.clone(), { emissive: new THREE.Color(0xffa51e), emissiveIntensity: luz })), lista.length), T = 0.66; o.frustumCulled = false; o.castShadow = true; o.name = 'bicos'; camadas.forEach((c) => o.layers.enable(c)); cena.add(o);
+  return { malha: o, passo(t, dt) { lista.forEach((e, i) => { if (!e.viva) e.s = Math.max(0, e.s - dt * 5); O.position.copy(e.p); O.position.y += 0.1 * Math.sin(t * 2 + i) - 0.17; O.rotation.set(0.12 * Math.sin(t * 1.3 + i), t * 1.7 + i * 0.7, 0); O.scale.setScalar(Math.max(1e-4, e.s * T)); O.updateMatrix(); o.setMatrixAt(i, O.matrix); }); o.instanceMatrix.needsUpdate = true; } };
+}
+
 // ---------- portal ----------
 export async function criaPortal(cena, U, { x, y, z, giro, destino, veste = (m) => m, camadas = [], tinta = '#ffffff' }) {
   const { pecas, mat } = await modelo('portal'), m = mat.clone(); m.metalness = 0; m.roughness = 1.55; m.color.set(tinta).multiplyScalar(1.3); m.userData.portal = true; const uE = { value: 0 };
