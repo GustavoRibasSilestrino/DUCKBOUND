@@ -32,11 +32,11 @@ export const PRESETS_COR = {
   'Noite americana': { exposicao: 0.3, temperatura: -0.55, contraste: 1.12, saturacao: 0.72, vibracao: 0, sombras: '#6c7ca8', luzes: '#7c88a0', vinheta: 0.5 },
 };
 
-// lampada = lado do quadro de sombra de cada pendente; slots = pendentes com sombra ao vivo; cone = amostras da luz volumetrica por pendente
+// lampada = lado do quadro de sombra de cada pendente; slots = pendentes com sombra ao vivo; cone = amostras da luz volumetrica por pendente; pixels = resolucao interna de partida
 export const NIVEIS = {
-  leve: { dpr: 0.75, msaa: 0, sombra: 1024, reflexo: 0.3, vol: 4, passos: 12, blur: 5, bloom: 5, grama: 0.35, aniso: 2, lampada: 192, slots: 2, cone: 4 },
-  medio: { dpr: 0.9, msaa: 0, sombra: 2048, reflexo: 0.42, vol: 3, passos: 16, blur: 7, bloom: 6, grama: 0.7, aniso: 4, lampada: 320, slots: 3, cone: 5 },
-  alto: { dpr: 1, msaa: 2, sombra: 2048, reflexo: 0.5, vol: 2, passos: 20, blur: 9, bloom: 6, grama: 1, aniso: 8, lampada: 448, slots: 4, cone: 6 },
+  leve: { pixels: 5e5, dpr: 0.75, msaa: 0, sombra: 1024, reflexo: 0.3, vol: 4, passos: 12, blur: 5, bloom: 5, grama: 0.35, aniso: 2, lampada: 192, slots: 2, cone: 4 },
+  medio: { pixels: 7e5, dpr: 0.9, msaa: 0, sombra: 2048, reflexo: 0.42, vol: 3, passos: 16, blur: 7, bloom: 6, grama: 0.7, aniso: 4, lampada: 320, slots: 3, cone: 5 },
+  alto: { pixels: 2.1e6, dpr: 1, msaa: 2, sombra: 2048, reflexo: 0.5, vol: 2, passos: 20, blur: 9, bloom: 6, grama: 1, aniso: 8, lampada: 448, slots: 4, cone: 6 },
   ultra: { dpr: 1.5, msaa: 4, sombra: 4096, reflexo: 0.8, vol: 2, passos: 36, blur: 14, bloom: 7, grama: 1, aniso: 16, lampada: 704, slots: 4, cone: 10 },
 };
 

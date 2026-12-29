@@ -26,7 +26,7 @@ async function inicia() {
   const ctl = new Controles(tela), estado = { desempenho: '' };
 
   let L = 0, A = 0; const mede = () => { const dpr = Math.min(devicePixelRatio, 2) * Math.min(N.dpr, 1) * (N.dpr > 1 ? Math.max(1, N.dpr / Math.min(devicePixelRatio, 1.5)) : 1); L = Math.max(2, Math.round(innerWidth * dpr)); A = Math.max(2, Math.round(innerHeight * dpr)); r.setSize(L, A, false); cam.aspect = L / A; cam.fov = L / A < 0.8 ? 66 : 52; cam.updateProjectionMatrix(); pipe.tamanho(L, A); lg?.lago.tamanho(L, A, N.reflexo); };
-  let teto = 1.09; const aplicaNivel = () => { N = NIVEIS[nivel()]; pipe.escala = 1; teto = 1.09; pipe.nivel(N); lg?.nivel(N); mede(); };
+  let teto = 1.09; const aplicaNivel = () => { N = NIVEIS[nivel()]; pipe.escala = 1; teto = 1.09; pipe.nivel(N); lg?.nivel(N); mede(); if (cfg.qualidade.adaptativa && N.pixels && L * A > N.pixels) { pipe.escala = Math.max(0.6, Math.sqrt(N.pixels / (L * A))); pipe.tamanho(L, A); } }; // ja comeca perto da resolucao que a placa aguenta
   addEventListener('resize', mede); const painel = criaPainel({ refazRuido: () => forja.refazer(), aplicaNivel, estado });
 
   // ---------- camera ----------
