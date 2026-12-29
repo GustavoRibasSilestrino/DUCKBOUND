@@ -30,14 +30,20 @@ No controle: X (PlayStation) ou A (Xbox) pula e plana, quadrado ou X solta o QUA
 | Perigo | Como funciona | Como sair |
 | --- | --- | --- |
 | Rio | a correnteza leva o pato de volta para o começo; saindo da água o pulo é um só | pedras baixas de resgate |
+| Vitórias-régias | todas seguram o pato, mas cedem no meio, dobram e afundam em uns dois segundos; vazias, voltam ao normal | pisar e pular logo |
+| Pedras do teto | estalactites que se soltam quando o pato passa e pedras que caem de tempos em tempos; o alvo no chão avisa antes | sair do alvo; o QUACK quebra a pedra no ar |
 | Redes enroladas no teto | tremem meio segundo e caem em cima de quem passa | sair de baixo, ou QUACK |
-| Sacos de corda | balançam atravessados nos pulos | esperar o ritmo; o QUACK os joga longe por alguns segundos |
+| Fardos de rede | pendurados por uma corda, balançam atravessados nos pulos | esperar o ritmo; o QUACK os joga longe por alguns segundos |
 | Rolos de esteira | caem um atrás do outro no meio dos vãos | olhar o círculo de sombra |
 | Laje rachada e laje pêndulo | uma cai depois de um segundo e meio, a outra não para | não parar nela; pular no tempo certo |
-| Caçador | gira, mira onde o pato vai estar e joga a rede | desviar, pisar nele ou acertar o QUACK: fica tonto por 8 s |
+| Caçador | leva quase um segundo para virar e mais dois e meio para girar a rede, mira onde o pato vai estar e joga | desviar, pisar nele ou acertar o QUACK: fica tonto por 8 s |
 | Paredão | alto demais para o pulo duplo | fazer a rede do caçador cair nas quatro estacas: ela vira cama elástica |
 
-Preso na rede, aperte pular bem rápido; se o tempo acabar, o pato volta ao último lampião aceso. São 25 bicos de ouro. A rota, as estacas e os pontos salvos estão em `src/mundo/fase.js`, e a posição e o ritmo de cada armadilha no topo de `src/jogo/armadilhas.js`.
+Preso na rede, aperte pular bem rápido; se o tempo acabar, o pato volta ao último lampião aceso. São 25 bicos de ouro. A rota, as estacas e os pontos salvos estão em `src/mundo/fase.js`, a posição e o ritmo de cada armadilha no topo de `src/jogo/armadilhas.js`, e as pedras que caem no topo de `src/jogo/pedras.js`. O pano das redes (que cai, envolve o corpo e estica nas estacas) é simulado em `src/jogo/pano.js`.
+
+## Telas
+
+A abertura usa a arte em `public/arte/`: a barra de carregar aparece dentro da placa, que vira o botão JOGAR quando o jogo está pronto, e "Como jogar" mostra os controles. Quem é pego vê `public/hud/capturado.webp`. O ícone do site são os arquivos `favicon.ico`, `icone-*.png` e `apple-touch-icon.png` em `public/`.
 
 ## Gráficos
 
@@ -50,6 +56,7 @@ O jogo já abre com os gráficos prontos, e cada lugar (caverna e oásis) tem o 
 | Normal map, roughness e oclusão | `src/render/ruido.js` e `src/render/materiais.js` |
 | Céu em HDRI, que também ilumina o oásis | `src/render/ceu.js`, `public/ceu/` |
 | Reflexo planar no lago e nas poças | `src/render/agua.js` |
+| Pedras com cara de desenho: luz em degraus e contorno de tinta | `src/render/contorno.js`; a pintura é feita por `blender/pedra_desenho.py` |
 | Traço de quadrinho: balão QUACK, ondas do grito, coroa e vagas do mergulho | `src/render/desenho.js` |
 | Malhas leves para longe, sombra e reflexo; folhas iluminadas por vértice | `src/render/leve.js` |
 | Partículas: poeira na luz, mariposas, goteiras, vaga-lumes | `src/render/particulas.js` |
@@ -63,7 +70,8 @@ A qualidade é escolhida pela placa de vídeo, e a resolução interna se adapta
 | --- | --- | --- |
 | Caverna | `src/mundo/caverna.js` | `blender/caverna_duckbound.blend`; `blender/gerar_caverna.sh` esculpe a rocha e calcula a luz rebatida |
 | Entrada da mina | `src/mundo/mina.js` | `public/modelos/mina.glb` (peças feitas em `blender/mina_1_objetos.py`) e `carrinho.glb` |
-| Plantas, vitórias-régias, cogumelos e cristais | `src/mundo/flora.js` | `cipo.glb` e `vitoria.glb`; o resto é montado no código |
+| Plantas, vitórias-régias, musgo e cristais | `src/mundo/flora.js` | `cipo.glb` e `vitoria.glb`; o resto é montado no código |
+| Placa, postes, barris, cogumelos, muros, calçada e formações de pedra | `src/mundo/enfeites.js` | `placa`, `poste`, `barril`, `cogumelo`, `muro`, `piso` e `formacao` em `public/modelos/` |
 | Lanternas | `src/mundo/lanternas.js` | `public/modelos/lanternas.glb`, 15 peças; `PECA` em `caverna.js` diz qual vai em cada ponto de luz |
 | Oásis | `src/mundo/oasis.js` e `src/mundo/mapa.js` | montado no código, com as pedras e os cactos em `public/modelos/` |
 
@@ -72,7 +80,8 @@ A qualidade é escolhida pela placa de vídeo, e a resolução interna se adapta
 1. Modelos de IA costumam vir com milhões de triângulos. `blender/gerar_itens.sh` separa as peças, reduz, refaz o normal map e grava um `.glb` leve em `public/modelos/`. Os originais ficam fora do repositório.
 2. No código, `modelo('nome')` carrega o arquivo e `espalha(...)` posiciona as cópias (`src/mundo/itens.js`).
    Para tirar partes do original (árvores, base, fundo), use os recortes `fora`, `chao` e `fundo`; o exemplo da mina está em `gerar_itens.sh`.
-3. Na caverna, passe o material por `acende(...)`: ele passa a receber a luz, a sombra e o rebatimento dos pendentes.
+3. Se for pedra, `python blender/pedra_desenho.py ENTRADA.glb SAIDA.glb PALETA` repinta com cara de desenho (paletas `quente`, `ardosia` e `original`). Rode sempre a partir da versão que ainda não foi pintada.
+4. Na caverna, passe o material por `acende(...)`: ele passa a receber a luz, a sombra e o rebatimento dos pendentes.
 
 ## O pato no Blender
 

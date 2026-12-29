@@ -8,4 +8,5 @@ if NOME == 'cipo': g = np.searchsorted([-.3625, -.1615, -.007, .167, .331], x).a
 if NOME == 'vitoria':  # fora a agua desenhada (azul) de baixo e das bordas; 1 e 2 = folhinhas soltas
     uv = ac('TEXCOORD_0', 2); I = np.fromfile(f'{TMP}/{NOME}_cor.raw', np.uint8).reshape(R, R, 3); c = I[np.clip((uv[:, 1] * R).astype(int), 0, R - 1), np.clip((uv[:, 0] * R).astype(int), 0, R - 1)].astype(np.float32)
     azul = (c[:, 2] > c[:, 0] * 1.12) & (c[:, 2] > c[:, 1] * .90) & (y < .035); g[:] = -1; flor = np.hypot(x + .357, z - .326) < .135; g[(np.hypot(x - .004, z - .004) < .462) | flor] = 0; g[(x > .175) & (x < .292) & (z > -.475) & (z < -.358) & (np.hypot(x - .004, z - .004) > .43) & (y < .03)] = 1; g[(x > .398) & (z > -.206) & (z < -.092) & (np.hypot(x - .004, z - .004) > .435) & (y < .03)] = 2; g[azul] = -1; g[(y < .009)] = -1
+if NOME == 'fardo': g[y > .72] = -1  # o resto da corda vai do no ate o teto de cada lugar e e feito no jogo
 g.tofile(f'{TMP}/{NOME}_grupo.bin'); print(NOME, len(P), np.unique(g, return_counts=True))

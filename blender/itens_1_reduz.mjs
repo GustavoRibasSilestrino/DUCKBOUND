@@ -1,6 +1,6 @@
 // Modelos gigantes (Tripo, ~5 milhoes de triangulos) -> pecas separadas e leves, mantendo a UV e a textura de fabrica.
 // uso: node blender/itens_1_reduz.mjs MODELO.glb PASTA_TEMP NOME TRIANGULOS_POR_PECA [junto] [fora=x:z:raio:y;...] [chao=Y] [fundo=Z] [grupos] [alvos=a:b:...]
-// grupos: le PASTA_TEMP/NOME_grupo.bin (itens_0_grupos.py) em vez de separar pela silhueta; alvos: triangulos de cada peca
+// grupos: le PASTA_TEMP/NOME_grupo.bin (itens_0_grupos.py) em vez de separar pela silhueta; alvos: triangulos de cada peca (0 = deixa de fora)
 // fora/chao/fundo recortam o original antes de reduzir: tira cilindros acima de y, o que esta abaixo de Y e o que esta atras de Z
 import { openSync, readSync, readFileSync, writeFileSync } from 'node:fs';
 import { MeshoptSimplifier as MS } from 'three/addons/libs/meshopt_simplifier.module.js';
@@ -22,9 +22,9 @@ const A = new Float32Array(nv * 5); for (let v = 0; v < nv; v++) { A[v * 5] = N[
 const conta = new Uint32Array(n); for (let i = 0; i < I.length; i += 3) conta[grupo[I[i]]] += 3; const lista = Array.from({ length: n }, (_, k) => new Uint32Array(conta[k])), w = new Uint32Array(n); for (let i = 0; i < I.length; i += 3) { const k = grupo[I[i]]; lista[k].set(I.subarray(i, i + 3), w[k]); w[k] += 3; }
 const pecas = []; const ps = [], ns = [], us = [], is = []; let total = 0;
 for (let k = 0; k < n; k++) {
-  if (lista[k].length < 3000) continue; const ALVO = alvos?.[k] ?? +process.argv[5]; const mapa = new Map(), loc = new Uint32Array(lista[k].length); const re = new Int32Array(nv).fill(-1); let q = 0; for (let i = 0; i < loc.length; i++) { const v = lista[k][i]; if (re[v] < 0) re[v] = q++; loc[i] = re[v]; }
+  if (lista[k].length < 3000) continue; const ALVO = alvos?.[k] ?? +process.argv[5]; if (!ALVO) continue; const mapa = new Map(), loc = new Uint32Array(lista[k].length); const re = new Int32Array(nv).fill(-1); let q = 0; for (let i = 0; i < loc.length; i++) { const v = lista[k][i]; if (re[v] < 0) re[v] = q++; loc[i] = re[v]; }
   const p = new Float32Array(q * 3), a = new Float32Array(q * 5); for (let v = 0; v < nv; v++) if (re[v] >= 0) { p.set(P.subarray(v * 3, v * 3 + 3), re[v] * 3); a.set(A.subarray(v * 5, v * 5 + 5), re[v] * 5); }
-  let [r, e] = MS.simplifyWithAttributes(loc, p, 3, a, 5, [0.25, 0.25, 0.25, 1.5, 1.5], null, Math.min(loc.length, 12 * ALVO * 3), 1, ['Prune']); const meio = r; [r, e] = MS.simplifyWithAttributes(meio, p, 3, a, 5, [0.2, 0.2, 0.2, 0.8, 0.8], null, ALVO * 3, 1, ['Prune']); if (r.length < ALVO * 1.5) [r, e] = MS.simplifyWithAttributes(meio, p, 3, a, 5, [0.2, 0.2, 0.2, 0.8, 0.8], null, ALVO * 3, 1, []); // peca feita de muitas partes soltas: nao poda
+  let [r, e] = MS.simplifyWithAttributes(loc, p, 3, a, 5, [0.25, 0.25, 0.25, 1.5, 1.5], null, Math.min(loc.length, 12 * ALVO * 3), 1, ['Prune']); const meio = r; [r, e] = MS.simplifyWithAttributes(meio, p, 3, a, 5, [0.2, 0.2, 0.2, 0.8, 0.8], null, Math.min(meio.length, ALVO * 3), 1, ['Prune']); if (r.length < ALVO * 1.5) [r, e] = MS.simplifyWithAttributes(meio, p, 3, a, 5, [0.2, 0.2, 0.2, 0.8, 0.8], null, Math.min(meio.length, ALVO * 3), 1, []); // peca feita de muitas partes soltas: nao poda
   const min = [9, 9, 9], max = [-9, -9, -9], u = new Map(); const ini = ps.length / 3, i0 = is.length; for (const v of r) { let i = u.get(v); if (i === undefined) { i = u.size; u.set(v, i); for (let c = 0; c < 3; c++) { ps.push(p[v * 3 + c]); ns.push(a[v * 5 + c]); min[c] = Math.min(min[c], p[v * 3 + c]); max[c] = Math.max(max[c], p[v * 3 + c]); } us.push(a[v * 5 + 3], a[v * 5 + 4]); } is.push(ini + i); }
   pecas.push({ v0: ini, nv: u.size, i0, ni: r.length, min, max }); total += r.length / 3;
 }

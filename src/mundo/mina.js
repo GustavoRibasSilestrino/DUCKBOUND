@@ -5,7 +5,6 @@ import { acende } from '../render/pendentes.js';
 import { espalha } from './itens.js';
 
 const X = -0.6, CARRO = 7.55, PASSO = 0.485;
-export const GANCHO = new THREE.Vector3(-2.32, 3.36, 8.88); // onde pende a lanterna da placa (16a luz da caverna)
 export function criaMina(cena, { glb, carro, camadas, mats, chao }) {
   const fab = { madeira: mats.velha, cabo: mats.cabo, ferro: mats.ferro, aco: mats.aco, ouro: mats.ouro, corda: mats.corda, esmalte: mats.esmalte, tinta: () => acende(new THREE.MeshStandardMaterial({ color: 0x140b06, roughness: 0.85 })) }, geos = [];
   glb.scene.updateMatrixWorld(true); glb.scene.traverse((o) => {

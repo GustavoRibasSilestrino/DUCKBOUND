@@ -24,8 +24,18 @@ export const so = (g) => { const p = g.attributes.position, n = g.index ? g.inde
 export function colisao(geos) { const l = geos.map(so), a = new Float32Array(l.reduce((s, x) => s + x.length, 0)); let o = 0; for (const x of l) { a.set(x, o); o += x.length; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); return g; }
 
 // ---------- cordas: um cilindro fino entre dois pontos, todas numa malha so ----------
+// tres pernas torcidas, como a corda dos modelos: o passo da torcida segue a grossura e o comprimento de cada pedaco
+export function cordaTrancada(cor = 0xa9824e) {
+  const m = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.95 }); m.defines = { ...m.defines, USE_UV: '' }; m.customProgramCacheKey = () => 'trancada';
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFio;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvFio=vec3(uv.x,(1.-uv.y)*length(instanceMatrix[1].xyz),max(length(instanceMatrix[0].xyz),1e-4));\n#else\nvFio=vec3(uv.x,0.,.03);\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFio; float gPerna,gLonge;').replace('#include <map_fragment>', `#include <map_fragment>
+      { float f=vFio.x*3.+vFio.y/(vFio.z*3.3); vec2 d=vec2(dFdx(vFio.y),dFdy(vFio.y)); gLonge=1.-smoothstep(.35,.9,length(d)/(vFio.z*3.3)); float q=fract(f)*2.-1.; gPerna=sqrt(max(0.,1.-q*q)); float fibra=.5+.5*sin(q*17.+vFio.y/vFio.z*2.1); diffuseColor.rgb*=mix(.74,(.30+.80*gPerna)*(.86+.20*fibra),gLonge); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float h=gPerna*vFio.z*.55*gLonge; vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),r1=cross(b,normal),r2=cross(normal,a); float k=dot(a,r1); vec2 g=clamp(vec2(dFdx(h),dFdy(h)),-.01,.01); normal=normalize(abs(k)*normal-sign(k)*(g.x*r1+g.y*r2)); }`); };
+  return m;
+}
 export class Cordas {
-  constructor(cena, n, mat) { const g = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); g.translate(0, -0.5, 0); this.o = new THREE.InstancedMesh(g, mat, n); this.o.frustumCulled = false; this.o.name = 'cordas'; this.o.count = 0; cena.add(this.o); this.m = new THREE.Matrix4(); this.d = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); }
+  constructor(cena, n, mat) { const g = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); g.translate(0, -0.5, 0); this.o = new THREE.InstancedMesh(g, mat, n); this.o.frustumCulled = false; this.o.name = 'cordas'; this.o.count = 0; cena.add(this.o); this.m = new THREE.Matrix4(); this.d = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); }
   novo() { this.o.setMatrixAt(this.o.count, this.m.makeScale(0, 0, 0)); return this.o.count++; }
   liga(i, a, b, r = 0.026) { const l = this.d.subVectors(b, a).length(); this.o.setMatrixAt(i, this.m.compose(a, this.q.setFromUnitVectors(BAIXO, this.d.divideScalar(l || 1)), this.s.set(r, l, r))); this.o.instanceMatrix.needsUpdate = true; }
   some(i) { this.o.setMatrixAt(i, this.m.makeScale(0, 0, 0)); this.o.instanceMatrix.needsUpdate = true; }

@@ -1,7 +1,7 @@
 # Refaz o normal map da peca leve a partir da original: a UV e a mesma, entao tudo acontece no plano da textura.
 # uso (python do Blender, tem numpy): python itens_2_normal.py PASTA_TEMP NOME RES     (le NOME_low.* e NOME_nrm.raw, grava NOME_nrm2.raw)
 import sys, json, struct, time, numpy as np
-TMP, NOME, R = sys.argv[1], sys.argv[2], int(sys.argv[3]); t0 = time.time(); L = json.load(open(f'{TMP}/{NOME}_low.json')); f = L['arq']; h = open(f, 'rb'); h.seek(12); n = struct.unpack('<I', h.read(8)[:4])[0]; j = json.loads(h.read(n)); base = 20 + n + 8; A = j['accessors']; pr = j['meshes'][0]['primitives'][0]
+TMP, NOME, R = sys.argv[1], sys.argv[2], int(sys.argv[3]); t0 = time.time(); L = json.load(open(f'{TMP}/{NOME}_low.json', encoding='utf8')); f = L['arq']; h = open(f, 'rb'); h.seek(12); n = struct.unpack('<I', h.read(8)[:4])[0]; j = json.loads(h.read(n)); base = 20 + n + 8; A = j['accessors']; pr = j['meshes'][0]['primitives'][0]
 def ac(i, c, t=np.float32): a = A[i]; b = j['bufferViews'][a['bufferView']]; return np.memmap(f, t, 'r', base + b.get('byteOffset', 0) + a.get('byteOffset', 0), (a['count'], c))
 at = pr['attributes']; N, Pp, UV = [np.array(ac(at[k], c)) for k, c in (('NORMAL', 3), ('POSITION', 3), ('TEXCOORD_0', 2))]; I = ac(pr['indices'], 3 if False else 1, np.uint32).reshape(-1, 3); norm = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 soma = np.zeros((R * R, 7), np.float32)

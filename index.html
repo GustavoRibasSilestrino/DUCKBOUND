@@ -5,8 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>DUCKBOUND</title>
   <meta name="description" content="DUCKBOUND: um pato xerife, uma caverna escura iluminada por pendentes e um portal para o oásis. Jogo de plataforma 3D no navegador.">
-  <meta name="theme-color" content="#0b0d14">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d3f9c'/%3E%3Cpath d='M16 4l3.5 7.6 8.3.9-6.2 5.6 1.8 8.2L16 22.1l-7.4 4.2 1.8-8.2L4.200 12.500l8.300-.9z' fill='%23ffc23d'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#2b160a">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/icone-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" as="image" href="/arte/abertura.webp" fetchpriority="high">
+  <meta property="og:title" content="DUCKBOUND">
+  <meta property="og:description" content="Um pato xerife, uma caverna cheia de armadilhas e um caçador de rede na mão. Jogue no navegador.">
+  <meta property="og:image" content="https://duckbound.vercel.app/arte/compartilha.jpg">
+  <meta property="og:url" content="https://duckbound.vercel.app/">
+  <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
   <canvas id="jogo" tabindex="0" aria-label="DUCKBOUND, jogo em 3D"></canvas>
@@ -21,23 +30,28 @@
   <button id="b-luz" class="b-luz" type="button" hidden aria-expanded="false">Ajustes <kbd>G</kbd></button>
 
   <main id="abertura">
-    <h1>Duckbound</h1>
-    <p class="linha" id="estado" role="status">Carregando a caverna…</p>
-    <div class="barra" id="barra"><i></i></div>
-    <button id="b-jogar" type="button" hidden>Jogar</button>
-    <dl class="teclas" id="teclas" hidden>
-      <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>andar; só <kbd>S</kbd> anda de costas</dd></div>
-      <div><dt><kbd>Shift</kbd></dt><dd>correr</dd></div>
-      <div><dt><kbd>Espaço</kbd></dt><dd>pular; no ar, mais um pulo; segurar plana</dd></div>
-      <div><dt><kbd id="t-tecla">F</kbd> ou clique</dt><dd>soltar o QUACK</dd></div>
-      <div><dt>Mouse</dt><dd>olhar em volta</dd></div>
-      <div><dt><kbd>G</kbd></dt><dd>gráficos e controles</dd></div>
-      <div><dt><kbd>R</kbd></dt><dd>voltar ao último ponto salvo</dd></div>
-    </dl>
-    <p class="nota" id="nota-controle" hidden>No controle: X pula e plana, quadrado solta o QUACK, R2 corre.</p>
+    <h1 class="so-leitor">Duckbound</h1>
+    <div class="palco">
+      <img class="arte" src="/arte/abertura.webp" alt="O pato xerife com o laço na mão, na entrada da mina, ao lado de um patinho e de um carrinho cheio de ouro" width="1344" height="756">
+      <div class="carga" id="carga"><p id="estado" role="status">Carregando a caverna…</p><div class="barra" id="barra"><i></i></div></div>
+      <button id="b-jogar" type="button" aria-label="Jogar" hidden><img src="/arte/jogar.webp" alt="" width="670" height="200"></button>
+    </div>
+    <button id="b-ajuda" type="button" aria-expanded="false" aria-controls="ajuda" hidden>Como jogar</button>
+    <section id="ajuda" aria-label="Como jogar" hidden>
+      <dl class="teclas">
+        <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>andar; só <kbd>S</kbd> anda de costas</dd></div>
+        <div><dt><kbd>Shift</kbd></dt><dd>correr</dd></div>
+        <div><dt><kbd>Espaço</kbd></dt><dd>pular; no ar, mais um pulo; segurar plana</dd></div>
+        <div><dt><kbd id="t-tecla">F</kbd> ou clique</dt><dd>soltar o QUACK</dd></div>
+        <div><dt>Mouse</dt><dd>olhar em volta</dd></div>
+        <div><dt><kbd>G</kbd></dt><dd>gráficos e controles</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>voltar ao último ponto salvo</dd></div>
+      </dl>
+      <p class="nota" id="nota-controle" hidden>No controle: X pula e plana, quadrado solta o QUACK, R2 corre.</p>
+    </section>
   </main>
 
-  <div id="veu" role="status"><i class="malha" aria-hidden="true"></i><p id="veu-texto"></p></div>
+  <div id="veu" role="status"><i class="malha" aria-hidden="true"></i><img id="capturado" src="/hud/capturado.webp" alt="Capturado! O pato atrás das grades" width="1080" height="521"><p id="veu-texto"></p></div>
 
   <div id="toque" hidden>
     <div id="alavanca"><i></i></div>

@@ -9,7 +9,7 @@ export const BRASA = new THREE.Color(1, 0.70, 0.38);
 
 // O vidro ja vem pintado de claro na textura: essa parte vira luz, mais forte perto da chama. O resto e ferro e latao.
 export function acendeVidro(mat, k) {
-  const m = mat.clone(), brasa = new THREE.Color(0, 0, 0), onde = { value: chama(k) }; m.userData = { brasa }; m.metalness = 2;
+  const m = mat.clone(), brasa = new THREE.Color(0, 0, 0), onde = { value: k.isVector3 ? k : chama(k) }; m.userData = { brasa }; m.metalness = 2;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBrasa = { value: brasa }; sh.uniforms.uChama = onde; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLan;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLan=position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLan; uniform vec3 uBrasa,uChama;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

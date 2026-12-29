@@ -12,11 +12,11 @@ export function reduz(geo, tris, { solta = false, erro = 0.05 } = {}) {
   const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(new THREE.BufferAttribute(p.count < 65536 ? Uint16Array.from(r) : r.slice(), 1)); geo.computeBoundingBox(); geo.computeBoundingSphere(); g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere; return g;
 }
 // folha: a luz dos pendentes, a sombra parada e a luz rebatida sao calculadas em cada vertice; o pixel so pinta
-export function folha(mat, { chave, uniformes = {}, vCabeca = '', vCorpo = '', brilho = 'vec3(0.)' }) {
+export function folha(mat, { chave, uniformes = {}, vCabeca = '', vCorpo = '', normal = '', brilho = 'vec3(0.)' }) {
   const m = new THREE.MeshBasicMaterial({ map: mat.map, side: THREE.DoubleSide, color: mat.color }); if (m.map) m.map.anisotropy = 2;
   m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, LU, uniformes);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${GLSL_LUZ}\n${GLSL_GI}\nvarying vec3 vLuz; ${vCabeca}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vCorpo}`).replace('#include <project_vertex>', `#include <project_vertex>
-      { vec4 w=vec4(transformed,1.); vec3 n=normal;
+      { vec4 w=vec4(transformed,1.); vec3 n=normal; ${normal ? `vec3 nrm=normal; ${normal} n=nrm;` : ''}
       #ifdef USE_INSTANCING
         w=instanceMatrix*w; n=mat3(instanceMatrix)*n;
       #endif

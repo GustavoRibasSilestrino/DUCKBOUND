@@ -61,43 +61,11 @@ class Obra:
 O = Obra()
 PARA = lambda d: Vector((0, 0, 1)).rotation_difference(Vector(d)).to_matrix().to_4x4()
 
-# ---------- portico: dois esteios de tora esquadrejada, viga dupla, maos-francesas e chapas parafusadas ----------
+# portico com a placa KEEP OUT e barris: agora sao os modelos enviados (public/modelos/placa.glb, barril.glb e poste.glb), montados em src/mundo/enfeites.js
 PX, PZ = -.6, 10.15; H = 3.25
-for s_ in (-1, 1):
-    M = em(PX + s_ * 1.62, CHAO - .35, PZ) @ Ry(-s_ * .045); O.bloco((H + .5, .40, .36), 'madeira', M @ T((0, 0, (H + .5) / 2)) @ Ry(-PI / 2), .035, 2, .035, 9, .35 + s_ * .1, .94)
-    O.bloco((1.25, .20, .17), 'madeira', em(PX + s_ * 1.13, CHAO + H - .48, PZ) @ Ry(-s_ * PI / 4), .02, 1, .012, 4)
-    for y_ in (.35, 1.1): O.fita([((.205 * a, -.185 * b, 0), (a, -b, 0)) for a, b in ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0))], .075, .009, 'ferro', M @ T((0, 0, y_ + .35)))
-    for y_ in (.35, 1.1): [O.rebite(M @ T((a, .20, y_ + .35)) @ Rx(-PI / 2), .016) for a in (-.13, .13)]
-    O.bloco((.34, .012, .42), 'ferro', em(PX + s_ * 1.60, CHAO + H + .02, PZ - .198), .004, 1); [O.porca(em(PX + s_ * 1.60 + a, CHAO + H + b, PZ - .205) @ Rx(-PI / 2), .022) for a in (-.11, .11) for b in (-.12, .16)]
-O.bloco((4.35, .34, .33), 'madeira', em(PX, CHAO + H + .14, PZ), .035, 2, .04, 14, .45, .97, .05); O.bloco((3.9, .30, .16), 'madeira', em(PX + .1, CHAO + H + .40, PZ + .06), .02, 1, .03, 10, .7, 1, .08)
-for i in range(6): O.bloco((1.5 + R.random() * .5, .24, .05), 'madeira', em(PX - 1.5 + i * .6, CHAO + H + .52, PZ + .55) @ Rz(PI / 2) @ Ry(.10 * R.random()), .008, 1, .012, 3, None, 1, .1)  # pranchas do teto entrando na rocha
-# placa: tabua gasta pendurada por ferros, com as letras queimadas
-Pp = em(PX - .02, CHAO + H - .36, PZ - .30, PI) @ Ry(-.045); O.bloco((2.75, .055, .46), 'madeira', Pp, .012, 2, .012, 12, .92, 1, .09)
-for a in (-1.12, 1.12): O.fita([((a, .02, .50), (0, 1, 0)), ((a, .035, .30), (0, 1, 0)), ((a, .03, .05), (0, 1, 0)), ((a, .03, -.12), (0, 1, 0))], .05, .008, 'ferro', Pp); [O.rebite(Pp @ T((a, -.028, z_)) @ Rx(PI / 2), .02) for z_ in (-.1, .12)]
-cu = bpy.data.curves.new('t', 'FONT'); cu.body = 'KEEP OUT'; cu.size = .40; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.extrude = .0035; cu.resolution_u = 2; cu.space_character = 1.08; cu.offset = .008; to = bpy.data.objects.new('t', cu); sc.collection.objects.link(to); dg = bpy.context.evaluated_depsgraph_get(); tm = to.evaluated_get(dg).to_mesh(); bm = bmesh.new(); bm.from_mesh(tm)
-for v in bm.verts: v.co += Vector((noise.noise(v.co * 9) * .012, noise.noise(v.co * 9 + Vector((5, 5, 5))) * .012, 0))
-O.poe(bm, 'tinta', Pp @ T((0, -.0285, -.01)) @ Rx(PI / 2), .5); bpy.data.objects.remove(to)
-# gancho da lanterna da placa
-GX, GY, GZ = -2.32, 3.36, 8.88; O.cano([(PX - 1.62, -(PZ - .18), CHAO + H - .02), (GX, -(PZ - .7), GY + .12), (GX, -(GZ + .06), GY + .10), (GX, -(GZ - .03), GY + .05), (GX, -(GZ), GY)], .017, 7, 'ferro'); O.cano([(PX - 1.62, -(PZ - .18), CHAO + H - .55), (GX + .05, -(PZ - .75), GY + .08)], .012, 6, 'ferro')
 
 # trilhos e vagonete: agora sao o modelo enviado (public/modelos/carrinho.glb), montados em src/mundo/mina.js
 for x, z in ((.32, 6.35), (-1.62, 6.2), (1.15, 8.1), (-1.5, 8.5), (1.05, 6.9)): O.pepita(em(x, CHAO + .03, z) @ Rz(R.random() * 6), .045 + R.random() * .05, 'ouro', 2)
-
-# ---------- barris: aduelas separadas, aros de ferro com emenda rebitada e tampa afundada ----------
-def barril(x, z, giro, h=.98, r0=.30, r1=.385, tampa=True, tomba=None):
-    M = em(x, CHAO, z, giro) if tomba is None else tomba; n = 15; rr = lambda t: r0 + (r1 - r0) * (1 - (2 * t - 1) ** 2)
-    for k in range(n):
-        bm = bmesh.new(); a0, a1 = 2 * PI * k / n + .012, 2 * PI * (k + 1) / n - .012; sobe = (R.random() - .5) * .014; F, B = [], []
-        for i in range(8): t = i / 7; F.append([bm.verts.new((rr(t) * math.cos(a) * c, rr(t) * math.sin(a) * c, h * t + sobe)) for a, c in ((a0, .992), (a0 + .035, 1.004), ((a0 + a1) / 2, 1.007), (a1 - .035, 1.004), (a1, .992))]); B.append([bm.verts.new(((rr(t) - .032) * math.cos(a), (rr(t) - .032) * math.sin(a), h * t + sobe)) for a in (a0, a1)])
-        for i in range(7):
-            for j in range(4): bm.faces.new((F[i][j], F[i][j + 1], F[i + 1][j + 1], F[i + 1][j]))
-            bm.faces.new((B[i][1], B[i][0], B[i + 1][0], B[i + 1][1])); bm.faces.new((B[i][0], F[i][0], F[i + 1][0], B[i + 1][0])); bm.faces.new((F[i][4], B[i][1], B[i + 1][1], F[i + 1][4]))
-        bm.faces.new((*F[7], B[7][1], B[7][0])); bm.faces.new((B[0][0], B[0][1], *F[0][::-1])); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); u0 = R.random() * 6; O.poe(bm, 'madeira', M, None, lambda c, f, u0=u0, a0=a0: (c.z * .8 + u0, (math.atan2(c.y, c.x) - a0) * r1 * .8 + u0))
-    for t, lg in ((.055, .05), (.27, .045), (.73, .045), (.945, .05)):
-        O.fita([(((rr(t) + .003) * math.cos(a), (rr(t) + .003) * math.sin(a), h * t), (math.cos(a), math.sin(a), 0)) for a in [2 * PI * i / 24 for i in range(24)]], lg, .007, 'ferro', M, True); [O.rebite(M @ T(((rr(t) + .010) * math.cos(a), (rr(t) + .010) * math.sin(a), h * t)) @ PARA((math.cos(a), math.sin(a), 0)), .011) for a in (.9, 1.02)]
-    if tampa:
-        for i in range(5): y = (i - 2) * .115; w = 2 * math.sqrt(max(.001, (r0 - .03) ** 2 - y * y)); O.bloco((w, .111, .022), 'madeira', M @ T((0, y, h - .055)), .005, 1, 0, 1)
-barril(-3.55, 9.0, .3); barril(-4.42, 8.55, 1.4, .92, .29, .37); barril(2.75, 9.25, 2.2, 1.0, .31, .40)
 
 # ---------- ferramentas ----------
 def cabo(M, comp, r=.021):  # madeira torneada, oval, com barriga na ponta
@@ -124,9 +92,7 @@ def pa(M):
     O.torno([(.014, .18), (.026, .27), (.027, .47), (.021, .475)], 10, 'aco', M, .3); [O.rebite(M @ T((0, -.026, z_)) @ Rx(PI / 2), .010, 'aco') for z_ in (.36, .43)]
     D = M @ T((0, 0, 1.15)); O.cano([(0, 0, -.02), (.055, 0, .035), (.066, 0, .10), (.055, 0, .12)], .012, 7, 'esmalte', D); O.cano([(0, 0, -.02), (-.055, 0, .035), (-.066, 0, .10), (-.055, 0, .12)], .012, 7, 'esmalte', D); O.cano([(-.068, 0, .115), (.068, 0, .115)], .017, 8, 'cabo', D)
 marreta(em(-3.02, CHAO + .01, 8.52, .35) @ Rx(.30) @ Ry(-.10) @ T((0, 0, .06))); picareta(em(-3.75, CHAO + 1.02, 8.82, .5) @ Rx(-PI / 2 + .02) @ Rz(.0) @ T((0, 0, -.42))); pa(em(1.42, CHAO + .02, 9.62, -.2) @ Rx(-.17) @ Ry(.07))
-# rolo de corda no esteio, balde e caixote
-for k in range(5): O.cano([(math.cos(a) * (.17 + .012 * math.sin(k * 2.1)), .02 * math.sin(a * 2 + k) - .03 * (k % 2), math.sin(a) * (.23 + .012 * k)) for a in [2 * PI * i / 20 for i in range(20)]], .017, 6, 'corda', em(PX + 1.64, CHAO + 1.62, PZ - .26 - .018 * k) @ Ry(.06 * k), True)
-O.cano([(0, .14, 0), (0, -.10, .0), (0, -.13, .06)], .014, 6, 'ferro', em(PX + 1.64, CHAO + 1.88, PZ - .16))
+# balde e caixote
 Mb = em(3.28, CHAO, 8.35); O.torno([(0, .012), (.135, .012), (.138, 0), (.145, .0), (.182, .30), (.188, .30), (.188, .312), (.176, .312), (.138, .03), (0, .03)], 20, 'aco', Mb, .8); O.fita([((.150 * math.cos(a), .150 * math.sin(a), .09), (math.cos(a), math.sin(a), 0)) for a in [2 * PI * i / 20 for i in range(20)]], .02, .004, 'ferro', Mb, True); O.cano([(math.cos(a) * .186, .14 * math.sin(a) * .55 - .02, .30 + math.sin(a) * .10) for a in [PI * i / 10 for i in range(11)]], .006, 5, 'ferro', Mb)
 Mc = em(3.75, CHAO, 9.35, .4)
 for k in range(3):
