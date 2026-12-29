@@ -101,7 +101,7 @@ const CORPO = {
     vec3 N=normalize(vMundoN); vec4 mac=texture2D(tGeral,vMundo.xz*.019+vMundo.y*vec2(.015,.011)),mac2=texture2D(tGeral,vMundo.zx*.061+vMundo.y*vec2(.043,.037)); Sup s=parede(vMundo,N);
     s.cor=s.cor*.94+vec3(.010,.012,.010); s.cor*=mix(vec3(.46,.62,.54),vec3(.66,.72,.54),smoothstep(.28,.72,mac.g)); s.cor*=mix(.72,1.08,smoothstep(-1.,4.5,vMundo.y+mac2.r*2.)); // esverdeada, mais escura embaixo
     float limo=smoothstep(.42,.80,texture2D(tGeral,vec2(dot(vMundo.xz,vec2(.17,.13)),vMundo.y*.010)).g+(mac.r-.5)*.3)*smoothstep(.75,.35,N.y); s.cor=mix(s.cor,s.cor*vec3(.52,.86,.62),limo*.7); // limo escorrido
-    gMolhado=max(1.-smoothstep(.0,.42,vMundo.y+(mac2.g-.5)*.24),limo*.55)*uMolhado; float fundo=smoothstep(.0,-.4,vMundo.y); s.cor*=mix(1.,.46,gMolhado); s.r=mix(s.r,.18,gMolhado*(1.-fundo)*.9); s.cor*=mix(vec3(1.),vec3(.40,.86,.70),fundo);
+    gMolhado=max(1.-smoothstep(.0,.42,vMundo.y+(mac2.g-.5)*.24),limo*.55)*uMolhado; float fundo=smoothstep(.0,-.4,vMundo.y); s.cor*=mix(1.,mix(.46,1.05,fundo),gMolhado); s.r=mix(s.r,.18,gMolhado*(1.-fundo)*.9); s.cor*=mix(vec3(1.),vec3(.72,1.,.92),fundo);
     vec3 rv; float re=relvaEm(vMundo,N,rv); s.cor=mix(s.cor,rv,re); s.r=mix(s.r,.95,re); s.n=normalize(mix(s.n,N,re*.8)); s.ao=mix(s.ao,1.,re); gMolhado*=1.-re;`,
   metal: /* glsl */ `
     vec3 N=normalize(vMundoN); Sup s=triplanar(tFerC,tFerN,vMundo+vec3(.31,.17,.05),N,.95); float gasto=smoothstep(9.,42.,curva(N)); float fe=smoothstep(.58,.84,s.r);

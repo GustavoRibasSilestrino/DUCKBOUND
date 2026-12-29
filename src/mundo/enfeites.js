@@ -10,6 +10,7 @@ import { acende } from '../render/pendentes.js';
 import { pedraDesenhada, contorna } from '../render/contorno.js';
 
 const V = (...a) => new THREE.Vector3(...a), CIMA = V(0, 1, 0), BAIXO = V(0, -1, 0);
+const ESQUELETO = { x: 0.7, z: -33.4, s: 7, giro: 0.9 }; // entre a pedra do meio do lago e a ilhota, com a cabeca na sombra e a cauda no sol
 const POSTE = { x: -2.844, z: 8.87, s: 3.4 }; // o vidro cai em cima da 16a luz da caverna
 const BARRIS = [[-3.55, 9.0, 1.02, 0.4], [-4.42, 8.55, 1.02, 2.1], [2.75, 9.25, 1.02, 1.2], [3.65, 8.6, 0.88, 4], [28.6, -57.4, 1.05, 0.7], [28.1, -56.3, 0.95, 2.6], [48.2, -51.6, 1.05, 1.9]]; // x, z, tamanho, giro
 // paredes encostadas na rocha: peca, de onde se olha (x, z), para que lado (graus), tamanho, quanto entra na rocha
@@ -17,12 +18,14 @@ const PAREDES = [[3, -9.4, -29.6, 270, 16, 0.5], [0, 37, -62, 200, 15, 0.7], [1,
 
 export function distRota(x, z) { let m = 99; for (let i = 0; i < ROTA.length - 1; i++) { const [a, , b] = ROTA[i], [c, , d] = ROTA[i + 1], u = c - a, v = d - b, k = THREE.MathUtils.clamp(((x - a) * u + (z - b) * v) / (u * u + v * v), 0, 1); m = Math.min(m, Math.hypot(x - a - u * k, z - b - v * k)); } return m; }
 
-export function criaEnfeites(cena, U, { tiro, chao, fundo, d, camadas, bicos, part, modelos: { placa, barril, poste, muro, cogumelo, formacao } }) {
+export function criaEnfeites(cena, U, { tiro, chao, fundo, d, camadas, bicos, part, modelos: { placa, barril, poste, muro, cogumelo, formacao, esqueleto } }) {
   const geos = [], paraCam = [], postas = [], rnd = sorteio(41), leves = (m, n, erro = 0.2) => m.pecas.map((p) => ({ ...p, geo: reduz(p.geo, n, { erro }) })), poe = (pecas, mat, lista, nome, { traco = false, bate = true, cam = false } = {}) => { const l = espalha(cena, pecas, mat, lista, { camadas, nome }); for (const m of l) { if (traco) contorna(m); if (bate) geos.push(m.geometry); if (cam) paraCam.push(m.geometry); } return l; };
   // ---------- mina ----------
   const y0 = (x, z, y = 2.4) => chao(x, z, y)?.y ?? 0.4; poe(placa.pecas, acende(placa.mat.clone()), [{ k: 0, x: -0.6, y: y0(-0.6, 10.15) - 0.03, z: 10.15, a: Math.PI, s: 4.6 }], 'placa');
   const matPoste = acende(acendeVidro(poste.mat, VIDRO)); poe(poste.pecas, matPoste, [{ k: 0, x: POSTE.x, y: 2.62 - VIDRO.y * POSTE.s, z: POSTE.z, a: 0, s: POSTE.s }], 'poste');
   poe(barril.pecas, acende(barril.mat.clone()), BARRIS.map(([x, z, s, a]) => { postas.push([x, z, 0.6]); return { k: 0, x, y: y0(x, z) - 0.02, z, a, s }; }), 'barril');
+  // ---------- esqueleto do peixao: deitado de lado no fundo do lago, meio enterrado; aparece pela agua clara ----------
+  { const E = ESQUELETO, y = Math.max(-2.95, fundo(E.x, E.z)) + 0.55, m = new THREE.Mesh(esqueleto.pecas[0].geo, acende(Object.assign(esqueleto.mat.clone(), { color: new THREE.Color(2.1, 2.0, 1.75) }))); m.rotation.set(-Math.PI / 2 + 0.07, 0.05, E.giro, 'YXZ'); m.scale.setScalar(E.s); m.updateMatrix(); const c = V(0, 0.5, 0).applyMatrix4(m.matrix); m.position.set(E.x - c.x, y - c.y, E.z - c.z); m.updateMatrix(); m.name = 'esqueleto'; camadas.forEach((q) => m.layers.enable(q)); cena.add(m); const g = new THREE.BufferGeometry(), l = reduz(esqueleto.pecas[0].geo, 2600, { erro: 0.2 }); g.setAttribute('position', l.attributes.position.clone()); g.setIndex(l.index); geos.push(g.toNonIndexed().applyMatrix4(m.matrix)); postas.push([E.x, E.z, 2.6]); }
   // ---------- cogumelos: um grande em cada foco de luz verde, com filhotes em volta ----------
   const uB = { value: 1 }, uPisa = { value: new THREE.Vector4(0, -99, 0, 0) }, matC = cogumelo.mat.clone(); matC.defines = { ...matC.defines, SOLF: '.12' }; matC.onBeforeCompile = (sh) => { sh.uniforms.uTempo = U.uTempo; sh.uniforms.uB = uB; sh.uniforms.uPisa = uPisa; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOnde;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOnde=position;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOnde; uniform float uTempo,uB; uniform vec4 uPisa;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float s=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))-min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)),p=.84+.16*sin(uTempo*1.15+vOnde.x*.9+vOnde.z*.7); vec3 lp=vOnde-uPisa.xyz; totalEmissiveRadiance+=uB*p*(1.+2.4*uPisa.w*exp(-dot(lp,lp)*1.1))*(diffuseColor.rgb*(.05+.42*smoothstep(.10,.42,s))+vec3(.002,.016,.011)); }`); }; matC.customProgramCacheKey = () => 'cogumelo'; acende(matC);

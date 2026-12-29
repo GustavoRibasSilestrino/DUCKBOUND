@@ -7,32 +7,53 @@ kbd { font: 700 .82em/1 var(--corpo); display: inline-block; min-width: 1.9em; p
 button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 button:focus-visible, canvas:focus-visible { outline: 3px solid var(--ouro); outline-offset: 3px; }
 
-/* Abertura: a arte cobre a tela, mas o letreiro e o botao nunca saem dela (nas telas muito largas ou em pe, a propria arte desfocada completa as sobras). */
-#abertura { position: fixed; inset: 0; overflow: hidden; background: #2b160a; transition: opacity .5s ease, visibility .5s; }
+/* Abertura: a arte cobre a tela. As palavras do menu ficam na pedra; no toque e em telas pequenas viram tabuas grandes. */
+#abertura { --l: min(max(100vw, 177.8vh), 216vh); position: fixed; inset: 0; overflow: hidden; background: #171008; transition: opacity .5s ease, visibility .5s; }
+@supports (height: 1dvh) { #abertura { --l: min(max(100vw, 177.8dvh), 216dvh); } }
 #abertura::before { content: ''; position: absolute; inset: -6%; background: url(/arte/abertura.webp) center / cover; filter: blur(26px) brightness(.55); }
 #abertura.fora { opacity: 0; visibility: hidden; pointer-events: none; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.palco { --l: min(max(100vw, 177.8vh), 216vh, 205vw); position: absolute; left: 50%; top: 50%; width: var(--l); aspect-ratio: 16 / 9; translate: -50% -50%; container-type: inline-size; }
-@supports (height: 1dvh) { .palco { --l: min(max(100vw, 177.8dvh), 216dvh, 205vw); } }
+.palco { position: absolute; left: 50%; top: 50%; width: var(--l); aspect-ratio: 16 / 9; translate: -50% -50%; container-type: inline-size; }
 .palco .arte { display: block; width: 100%; height: 100%; }
-#b-jogar, .carga { position: absolute; left: 37.574%; top: 76.72%; width: 24.926%; height: 13.228%; }
-#b-jogar { padding: 0; background: none; transition: scale .16s cubic-bezier(.2, .9, .3, 1.4), filter .16s; animation: chama 2.4s ease-in-out infinite; } #b-jogar img { display: block; width: 100%; height: 100%; }
-#b-jogar:hover, #b-jogar:focus-visible { scale: 1.07; filter: brightness(1.12) drop-shadow(0 0 1.1cqw #ffd76a); outline: none; animation: none; } #b-jogar:active { scale: .97; filter: brightness(.94); }
-@keyframes chama { 50% { filter: brightness(1.09) drop-shadow(0 0 .8cqw rgb(255 215 106 / .75)); } }
-.carga { display: grid; align-content: center; justify-items: center; gap: .55cqw; padding: 0 2.4cqw; text-align: center; } .carga p { font: 700 clamp(11px, 1.5cqw, 30px)/1.15 var(--corpo); color: #fff1cf; text-shadow: 0 .1em 0 #2b160a, 0 0 .3em #2b160a; }
-.carga.erro { left: 22%; width: 56%; top: 70%; height: auto; padding: 1.4rem; background: #43200f; border: 4px solid #2b160a; border-radius: 12px; }
+.menu { pointer-events: none; }
+.menu button { position: absolute; padding: 0; background: none; pointer-events: auto; transform-origin: 0 50%; transition: scale .16s cubic-bezier(.2, .9, .3, 1.3), filter .16s, opacity .3s; }
+.menu img { display: block; width: 100%; height: 100%; }
+#b-novo { left: 14.881%; top: 62.698%; width: 9.375%; height: 4.762%; } #b-carregar { left: 14.881%; top: 67.46%; width: 9.821%; height: 4.762%; } #b-opcoes { left: 14.881%; top: 72.354%; width: 7.292%; height: 4.497%; } #b-sair { left: 14.881%; top: 76.984%; width: 4.613%; height: 4.497%; }
+.menu button::after { content: ''; position: absolute; inset: 0 -.6cqw 0 -3.2cqw; } /* a area de clique pega tambem o marcador */
+.menu button::before { content: ''; position: absolute; right: calc(100% + .55cqw); top: 50%; width: 1.7cqw; aspect-ratio: 32 / 26; translate: -40% -50%; opacity: 0; transition: opacity .16s, translate .16s cubic-bezier(.2, .9, .3, 1.3); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 3 32 26' stroke='%23221a14' stroke-width='2' stroke-linejoin='round'%3E%3Cpath fill='%23d98a14' d='M7 19c1 6 5 9 9 9s8-3 9-9z'/%3E%3Cpath fill='%23ffc23d' d='M1.500 17.500C1.500 9 8 4 16 4s14.500 5 14.500 13.500c0 3.500-3 4.500-6 4-3-.5-5-2.500-8.500-2.500s-5.500 2-8.500 2.500c-3 .5-6-.5-6-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.menu button:is(:hover, :focus) { scale: 1.07; outline: none; filter: sepia(1) saturate(3) hue-rotate(-16deg) brightness(1.1) drop-shadow(0 0 .6cqw rgb(255 178 60 / .8)); } .menu button:is(:hover, :focus)::before { opacity: 1; translate: 0 -50%; } .menu button:active { scale: 1; }
+.menu button:disabled { cursor: progress; } .menu button:disabled img { opacity: .5; } .menu button[aria-disabled=true] { cursor: default; } .menu button[aria-disabled=true] img { opacity: .42; } .menu button[aria-disabled=true]:is(:hover, :focus) { scale: 1; filter: none; }
+#m-dica { position: absolute; left: 11%; top: 84.6%; padding: .3em .8em; border-radius: 8px; background: rgb(23 16 8 / .78); color: #fff1cf; font: 700 clamp(14px, 1.15cqw, 24px)/1.3 var(--corpo); white-space: nowrap; } #m-dica:empty { display: none; }
+.carga { position: absolute; left: 34%; top: 87.5%; width: 32%; display: grid; justify-items: center; gap: .55cqw; text-align: center; } .carga p { font: 700 clamp(14px, 1.35cqw, 28px)/1.2 var(--corpo); color: #fff1cf; text-shadow: 0 .1em 0 #171008, 0 0 .35em #171008, 0 0 .7em #171008; }
+.carga.erro { left: 27%; width: 46%; top: 40%; padding: 1.4rem; background: #43200f; border: 4px solid #2b160a; border-radius: 12px; }
 .barra { width: 100%; height: clamp(8px, 1.1cqw, 20px); border: 2px solid #2b160a; border-radius: 99px; background: rgb(20 40 16 / .75); overflow: hidden; }
 .barra i { display: block; height: 100%; width: 100%; background: linear-gradient(#ffe08a, #f2a92c); transform: scaleX(.04); transform-origin: left; transition: transform .35s ease-out; }
 #b-ajuda, #ajuda { position: absolute; right: max(1.25rem, env(safe-area-inset-right)); color: #fff1cf; background: #6b3c1c; border: 3px solid #2b160a; border-radius: 10px; }
-#b-ajuda { bottom: max(1.25rem, env(safe-area-inset-bottom)); min-height: 46px; padding: .5rem 1.1rem; font-weight: 700; box-shadow: 0 4px 0 #2b160a, inset 0 2px 0 rgb(255 214 150 / .28); transition: translate .12s, box-shadow .12s, background .12s; } #b-ajuda:hover, #b-ajuda[aria-expanded=true] { background: #84502a; } #b-ajuda:active { translate: 0 3px; box-shadow: 0 1px 0 #2b160a; }
+#b-ajuda { bottom: max(1.25rem, env(safe-area-inset-bottom)); min-height: 46px; padding: .5rem 1.1rem; font-weight: 700; box-shadow: 0 4px 0 #2b160a, inset 0 2px 0 rgb(255 214 150 / .28); transition: translate .12s, box-shadow .12s, background .12s; } #b-ajuda:hover, #b-ajuda[aria-expanded=true] { background: #84502a; } #b-ajuda:active { translate: 0 3px; box-shadow: 0 1px 0 #2b160a; } .opcoes #b-ajuda, .opcoes #ajuda { visibility: hidden; }
 #ajuda { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 62px); padding: 1.1rem 1.3rem; background: rgb(52 27 13 / .95); animation: sobe .2s ease-out; } @keyframes sobe { from { opacity: 0; transform: translateY(10px); } }
 .teclas { display: grid; gap: .55rem; } .teclas div { display: grid; grid-template-columns: 8.500rem 1fr; gap: .9rem; align-items: center; } .teclas dt { display: flex; gap: .25rem; font-weight: 700; } .teclas dd { max-width: 27ch; line-height: 1.25; }
+
+/* tabuas: no toque, em pe e em telas baixas a pedra seria pequena demais para o dedo */
+@media (pointer: coarse), (max-height: 560px), (max-aspect-ratio: 1/1) {
+  .menu { left: max(1.25rem, env(safe-area-inset-left)); top: auto; bottom: max(.75rem, env(safe-area-inset-bottom)); translate: none; width: auto; aspect-ratio: auto; container-type: normal; display: grid; gap: 8px; }
+  .menu button, .menu button#b-novo, .menu button#b-carregar, .menu button#b-opcoes, .menu button#b-sair { position: relative; inset: auto; width: 208px; height: min(52px, calc((100vh - 60px) / 5)); min-height: 44px; display: grid; place-items: center; background: #6b3c1c; border: 3px solid #2b160a; border-radius: 10px; box-shadow: 0 4px 0 #2b160a, inset 0 2px 0 rgb(255 214 150 / .28); transform-origin: 50% 50%; }
+  .menu button:is(:hover, :focus) { scale: 1; filter: none; background: #84502a !important; outline: 3px solid var(--ouro); } .menu button::after, .menu button::before { display: none; }
+  .menu img { width: auto; height: 27px; } #m-dica { position: static; justify-self: start; font-size: 15px; white-space: normal; max-width: 208px; order: -1; }
+}
+@media (max-aspect-ratio: 1/1) {
+  #abertura { --l: 205vw; } .palco:not(.menu) { left: 0; top: calc((100vh - 300px) / 2); translate: -5% -50%; mask-image: linear-gradient(#0000, #000 9%, #000 88%, #0000); } .carga { left: 11%; width: 37%; top: 74%; } .carga.erro { left: 8%; width: 43%; top: 45%; }
+  .menu { left: 50%; translate: -50% 0; bottom: max(1.5rem, env(safe-area-inset-bottom)); } #m-dica { justify-self: center; text-align: center; }
+}
+#confirma, #tchau { color: #fff1cf; text-align: center; }
+#confirma { margin: auto; width: min(26rem, calc(100vw - 2rem)); padding: 1.5rem; background: #43200f; border: 4px solid #2b160a; border-radius: 14px; box-shadow: 0 14px 40px rgb(0 0 0 / .55); } #confirma p { text-wrap: balance; } #confirma::backdrop { background: rgb(10 6 3 / .6); } #confirma div { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; margin-top: 1.2rem; }
+#confirma button, #tchau button { min-height: 46px; padding: .5rem 1.1rem; font-weight: 700; background: #6b3c1c; border: 3px solid #2b160a; border-radius: 10px; box-shadow: 0 4px 0 #2b160a, inset 0 2px 0 rgb(255 214 150 / .28); } :is(#confirma, #tchau) button:is(:hover, :focus) { background: #84502a; outline: 3px solid var(--ouro); outline-offset: 2px; }
+#tchau { position: fixed; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: .8rem; padding: 2rem; background: #0b0d14; animation: some .5s ease-out; } #tchau p { font: 400 clamp(1.5rem, 4vw, 2.750rem)/1.15 var(--letreiro); color: var(--ouro); } #tchau button { margin-top: .8rem; } @keyframes some { from { opacity: 0; } }
 
 .placar { position: fixed; left: max(1.25rem, env(safe-area-inset-left)); top: max(1rem, env(safe-area-inset-top)); display: flex; align-items: center; gap: .55rem; font: 400 2rem/1 var(--letreiro); text-shadow: 0 3px 0 rgb(34 26 20 / .55); font-variant-numeric: tabular-nums; }
 .placar svg { width: 2.750rem; stroke: var(--tinta); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .placar .b1 { fill: var(--ouro); } .placar .b2 { fill: #d98a14; } .placar .b3 { fill: none; } .placar span { font: 700 1.1rem/1 var(--corpo); align-self: end; padding-bottom: .2rem; } .placar.pega svg { animation: pega .45s cubic-bezier(.2, .9, .3, 1); }
 @keyframes pega { 30% { transform: scale(1.35) rotate(-12deg); } }
 .dica { position: fixed; left: 50%; bottom: max(2rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 88vw; padding: .5rem .9rem; border-radius: 8px; background: rgb(20 38 92 / .82); text-align: center; opacity: 0; transition: opacity .35s; pointer-events: none; } .dica.on { opacity: 1; }
-.b-luz { position: fixed; right: max(1.25rem, env(safe-area-inset-right)); top: max(1rem, env(safe-area-inset-top)); padding: .5rem .8rem; min-height: 44px; border-radius: 8px; background: rgb(20 38 92 / .82); font-weight: 700; } .b-luz:hover { background: var(--azul); } .b-luz kbd { margin-left: .35rem; }
+.b-luz { position: fixed; z-index: 2; right: max(1.25rem, env(safe-area-inset-right)); top: max(1rem, env(safe-area-inset-top)); padding: .5rem .8rem; min-height: 44px; border-radius: 8px; background: rgb(20 38 92 / .82); font-weight: 700; } .b-luz:hover { background: var(--azul); } .b-luz kbd { margin-left: .35rem; }
 
 .ataque { position: fixed; right: max(1.5rem, env(safe-area-inset-right)); bottom: max(1.5rem, env(safe-area-inset-bottom)); width: 104px; height: 104px; pointer-events: none; } .ataque svg { position: absolute; inset: 0; transform: rotate(-90deg); } .ataque circle { fill: rgb(20 38 92 / .82); stroke: var(--tinta); stroke-width: 9; } .ataque .anel { fill: none; stroke: var(--ouro); stroke-width: 6; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--carga, 1)); }
 .ataque img { position: absolute; inset: 0; margin: auto; width: 86px; height: auto; transition: opacity .15s, transform .15s; } .ataque kbd { position: absolute; left: 50%; bottom: -.55rem; transform: translateX(-50%); } .ataque.vazio img { opacity: .38; transform: scale(.86); }

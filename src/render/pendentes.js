@@ -64,7 +64,9 @@ const INDIRETA = /* glsl */ `
 #ifdef GI_FORA
     +gNg*GI_FORA
 #endif
-    ,normalize((vec4(geometryNormal,0.)*viewMatrix).xyz))*uGI+uFundo; irradiance=gi;
+    ,normalize((vec4(geometryNormal,0.)*viewMatrix).xyz))*uGI+uFundo;
+    float sub=smoothstep(.02,-.5,gP.y); if(sub>0.){ vec3 nw=normalize((vec4(geometryNormal,0.)*viewMatrix).xyz); gi+=sub*(rebatida(vec3(gP.x,.6,gP.z),vec3(0.,1.,0.))*uGI*1.5+uFundo*5.)*vec3(.62,1.,.93)*(.62+.38*nw.y); } // debaixo da agua clara a luz da superficie se espalha ate o fundo
+    irradiance=gi;
 #ifdef COM_GI
     radiance=gi*.30; // a pedra nao consulta o mapa de ambiente: usa a luz rebatida
 #else

@@ -19,6 +19,11 @@ export class Lago {
         uniform vec3 uFundo;
         #endif
         vec2 on(vec2 p){ return texture2D(tGeral,p).ba-.5; }
+        // rede de luz no fundo: duas malhas de fios que se cruzam, vista atraves da agua (o fundo aparece deslocado pela inclinacao do olhar)
+        float fioLuz(vec2 q){ float r=texture2D(tGeral,q).g; return 1.-smoothstep(0.,.085,abs(r-.5)); }
+        float caustica(vec2 p,vec3 V,float prof){ vec2 q=p-V.xz/max(V.y,.35)*prof*.6; float a=fioLuz(q*.105+uTempo*vec2(.0065,.004)),b=fioLuz(q*.083-uTempo*vec2(.005,.0075)+.37); return (a*b*1.5+(a+b)*.16)*smoothstep(.05,.5,prof)*exp(-prof*.30); }
+        // lampejos brancos miudos na crista das ondas
+        float lampejo(vec2 p,vec2 s){ float g=texture2D(tGeral,p*vec2(.72,1.95)+s*.16+uTempo*vec2(.021,-.014)).g,h=texture2D(tGeral,p*.17-uTempo*.011).r; return .8*smoothstep(.705,.76,g)*smoothstep(.54,.66,h); }
         void main(){ vec2 p=vP.xz; vec3 V=cameraPosition-vP; float dist=length(V); V/=dist; vec4 mapa=texture2D(tAlt,p*uMapa.xy+uMapa.zw); float prof=max(-mapa.r,0.); vec2 mn=texture2D(tGeral,p*.013+uTempo*.002).rg;
           #ifdef CAVERNA
           // rio: o desenho das ondas desce com a correnteza, em duas fases que se revezam para nao esticar
@@ -40,18 +45,18 @@ export class Lago {
           if(uLig>.5){ vec2 uv=vR.xy/vR.w; vec2 o=N.xz*vec2(.42,.62)*min(1.,6./dist+.16); float b=.0035+.010*clamp(dist*.03,0.,1.)*uOndas; vec3 a=texture2D(tRef,uv+o).rgb*.4+texture2D(tRef,uv+o*1.12+vec2(0.,b)).rgb*.3+texture2D(tRef,uv+o*.88-vec2(0.,b)).rgb*.3; ref=mix(ceu,a,uForca); }
           #ifdef CAVERNA
           // so os pendentes: brilho de cada chama na agua e um pouco de luz espalhada no corpo escuro
-          vec3 E=vec3(0.),bri=vec3(0.); for(int i=0;i<NL;i++){ vec3 l=uLP[i].xyz-vP; float d=length(l); if(d>ALC) continue; l/=d; float a=uLP[i].w*queda(d)*abertura(uLR[i].w,l.y); if(a<.01) continue; a*=sombraP(i,vP+vec3(0.,.04,0.),0.); vec3 H=normalize(V+l); float nh=max(dot(N,H),0.),dd=nh*nh*(.0022-1.)+1.; E+=uLCor*a*max(l.y,0.); bri+=uLCor*a*min(.0022/(3.1416*dd*dd)*.05,3.); }
-          { float v=solB(vP+vec3(s.x,0.,s.y)*.25,0.); if(v>0.){ vec3 H=normalize(V+uSolL); float nh=max(dot(N,H),0.),dd=nh*nh*(.0030-1.)+1.; E+=uSolC*v*uSolL.y*.5; bri+=uSolC*v*min(.0030/(3.1416*dd*dd)*.05,3.); } }
-          float a=1.-exp(-prof*1.5); vec3 corpo=mix(vec3(.10,.36,.27),vec3(.006,.060,.052),1.-exp(-prof*1.1))*(E*.10+uFundo*.7); corpo+=vec3(.05,.20,.16)*E*.05*max(s.x+s.y,0.); vec3 c=corpo*a*(1.-F)+ref*F*.97+bri*smoothstep(0.,.1,prof); float A=F+(1.-F)*a; float e2=clamp(anel*.20,0.,.6); c=mix(c,(E*.22+uFundo)*vec3(.9,.97,1.),e2); A=mix(A,1.,e2);
+          vec3 E=vec3(0.),bri=vec3(0.); for(int i=0;i<NL;i++){ vec3 l=uLP[i].xyz-vP; float d=length(l); if(d>ALC) continue; l/=d; float a=uLP[i].w*queda(d)*abertura(uLR[i].w,l.y); if(a<.01) continue; a*=sombraP(i,vP+vec3(0.,.04,0.),0.); vec3 H=normalize(V+l); float nh=max(dot(N,H),0.),dd=nh*nh*(.0022-1.)+1.; E+=uLCor*a*max(l.y,0.); bri+=uLCor*a*min(.0022/(3.1416*dd*dd)*.035,.9); }
+          { float v=solB(vP+vec3(s.x,0.,s.y)*.25,0.); if(v>0.){ vec3 H=normalize(V+uSolL); float nh=max(dot(N,H),0.),dd=nh*nh*(.0030-1.)+1.; E+=uSolC*v*uSolL.y*.5; bri+=uSolC*v*min(.0030/(3.1416*dd*dd)*.0016,.055); } }
+          F*=.62; float a=1.-exp(-prof*.27); vec3 corpo=mix(vec3(.05,.66,.80),vec3(.005,.31,.50),1.-exp(-prof*.55))*(min(E,vec3(2.2))*vec3(.13,.17,.19)+uFundo*2.1); corpo+=vec3(.05,.30,.27)*E*.05*max(s.x+s.y,0.); vec3 rede=caustica(p,V,prof)*vec3(.34,1.,.98)*(min(E,vec3(2.))*.20+uFundo*1.5)*(1.-F); vec3 c=corpo*a*(1.-F)+rede+ref*F*.97+bri*smoothstep(0.,.1,prof)+lampejo(p,s)*(min(E,vec3(2.))*.34+uFundo*1.4)*vec3(.86,1.,.96)*smoothstep(.1,.5,prof); float A=F+(1.-F)*a; float e2=clamp(anel*.20,0.,.6); c=mix(c,(E*.22+uFundo)*vec3(.9,.97,1.),e2); A=mix(A,1.,e2);
           // tracos de gibi: fios claros que descem com o rio, espuma recortada nas pedras e a crista das ondas da queda
           float ru=mix(texture2D(tGeral,pa*.105).g,texture2D(tGeral,pb*.105).g,fm),fio=(1.-smoothstep(.011,.017,abs(ru-.52)))*smoothstep(.35,1.4,vf)*smoothstep(.44,.52,rab); float bo=mapa.a*.36-.02+(rab-.5)*.17+.022*sin(uTempo*1.4+p.x*1.7+p.y),es=smoothstep(.02,.05,bo)*(1.-smoothstep(.13,.16,bo)),et=smoothstep(.13,.16,bo)*(1.-smoothstep(.19,.21,bo));
           vec3 giz=(min(E,vec3(1.6))*.30+uFundo*2.4)*vec3(.72,1.,.86)+vec3(.010,.030,.022); c=mix(c,vec3(.002,.010,.010),max(et*.6,tinta*.85)); A=mix(A,1.,max(et*.6,tinta*.85)); c=mix(c,giz*.55,fio*.55); A=mix(A,1.,fio*.55); c=mix(c,giz,max(es*.75,crista)); A=mix(A,1.,max(es*.75,crista)); float beira=smoothstep(.0,.045,prof); gl_FragColor=vec4(c*beira,A*beira); }
           #else
           vec4 sc=uSombraM*vec4(vP+vec3(s.x,0.,s.y)*.6,1.); sc.xyz/=sc.w; float luz=1.; if(max(abs(sc.x-.5),abs(sc.y-.5))<.5&&sc.z<1.) luz=texture(tSombra,vec3(sc.xy,sc.z-.002));
-          float a=1.-exp(-prof*1.05); vec3 corpo=mix(vec3(.10,.46,.42),vec3(.012,.135,.175),1.-exp(-prof*.62)); corpo*=uAmb*.62+uSolCor*.085*luz*(1.+.8*pow(max(dot(-V,normalize(uSolDir*vec3(1.,.2,1.))),0.),3.)); corpo+=vec3(.03,.16,.13)*max(s.x+s.y,0.)*luz;
+          F*=.72; float a=1.-exp(-prof*.62); vec3 corpo=mix(vec3(.10,.66,.60),vec3(.010,.30,.34),1.-exp(-prof*.50)); vec3 rede=caustica(p,V,prof)*vec3(.45,1.,.90)*(uAmb*.10+uSolCor*.055*luz)*(1.-F); corpo*=uAmb*.62+uSolCor*.085*luz*(1.+.8*pow(max(dot(-V,normalize(uSolDir*vec3(1.,.2,1.))),0.),3.)); corpo+=vec3(.03,.16,.13)*max(s.x+s.y,0.)*luz;
           vec3 H=normalize(V+uSolDir); float nh=max(dot(N,H),0.),al=.0034,dd=nh*nh*(al-1.)+1.; float esp=al/(3.1416*dd*dd)*.045*max(dot(N,uSolDir),0.)*luz*smoothstep(0.,.25,prof);
           float r1=texture2D(tGeral,p*.21+uTempo*.012).g,borda=prof*5.2-uTempo*.42+r1*2.4; float esp1=smoothstep(.62,.98,sin(borda*3.14159)*.5+.5)*exp(-prof*5.)*smoothstep(.40,.62,r1+.16*exp(-prof*9.))+smoothstep(.10,.0,prof)*.55*smoothstep(.35,.6,r1); float esp2=clamp(esp1+anel*.24,0.,.85);
-          vec3 c=corpo*a*(1.-F)+ref*F+uSolCor*min(esp,9.); float A=F+(1.-F)*a; vec3 fc=(uAmb*.75+uSolCor*.16*luz)*vec3(.93,.97,1.); c=mix(c,fc,esp2); A=mix(A,1.,esp2); c=mix(c,uAmb*vec3(.010,.055,.080),tinta*.8); A=mix(A,1.,tinta*.8); c=mix(c,fc*1.15,crista); A=mix(A,1.,crista); float beira=smoothstep(.0,.05,prof); gl_FragColor=vec4(c*beira,A*beira); }
+          vec3 c=corpo*a*(1.-F)+rede+ref*F+uSolCor*min(esp,9.)+lampejo(p,s)*(uAmb*.25+uSolCor*.10*luz)*smoothstep(.1,.5,prof); float A=F+(1.-F)*a; vec3 fc=(uAmb*.75+uSolCor*.16*luz)*vec3(.93,.97,1.); c=mix(c,fc,esp2); A=mix(A,1.,esp2); c=mix(c,uAmb*vec3(.010,.055,.080),tinta*.8); A=mix(A,1.,tinta*.8); c=mix(c,fc*1.15,crista); A=mix(A,1.,crista); float beira=smoothstep(.0,.05,prof); gl_FragColor=vec4(c*beira,A*beira); }
           #endif` });
     this.malha = new THREE.Mesh(geo, mat); this.malha.layers.set(CAMADA.SEM_REFLEXO); this.malha.renderOrder = 10; this.malha.name = 'lago';
     this._e = new THREE.Vector3(); this._q = new THREE.Vector4(); this._c = new THREE.Vector4(); this._p = new THREE.Plane();

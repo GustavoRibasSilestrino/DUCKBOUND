@@ -7,7 +7,7 @@ import { modelo, cru, espalha, colisao, criaPortal, criaBicos, Cordas, cordaTran
 import { acendeVidro, chama, ganchos, BRASA } from './lanternas.js';
 import { criaMina } from './mina.js';
 import { criaFase, corrente, ROTA, ESTACAS, VITORIAS } from './fase.js';
-import { criaEnfeites } from './enfeites.js';
+import { criaEnfeites, distRota } from './enfeites.js';
 import { criaRochedos } from './rochedos.js';
 import { criaRelva } from './relva.js';
 import { prontaParede } from '../render/materiais.js';
@@ -29,7 +29,7 @@ async function le() {
 }
 
 export async function criaCaverna({ r, cfg, U, mats, avisa }) {
-  await avisa(0.3, 'Descendo na caverna…'); await Promise.all([prontoLeve, prontaParede]); const [d, rochedo, pend, lant, minaG, carro, cipo, vitoria, rede, corda, fardo, formacao, placa, barril, poste, muro, cogumelo, ouro, cacador] = await Promise.all([le(), modelo('rochedo'), cru('pendentes'), modelo('lanternas'), cru('mina'), modelo('carrinho'), modelo('cipo'), modelo('vitoria'), modelo('rede'), modelo('corda'), modelo('fardo'), modelo('formacao'), modelo('placa'), modelo('barril'), modelo('poste'), modelo('muro'), modelo('cogumelo'), modelo('ouro'), cru('cacador'), modelo('portal')]);
+  await avisa(0.3, 'Descendo na caverna…'); await Promise.all([prontoLeve, prontaParede]); const [d, rochedo, pend, lant, minaG, carro, cipo, vitoria, rede, corda, fardo, formacao, placa, barril, poste, muro, cogumelo, esqueleto, ouro, cacador] = await Promise.all([le(), modelo('rochedo'), cru('pendentes'), modelo('lanternas'), cru('mina'), modelo('carrinho'), modelo('cipo'), modelo('vitoria'), modelo('rede'), modelo('corda'), modelo('fardo'), modelo('formacao'), modelo('placa'), modelo('barril'), modelo('poste'), modelo('muro'), modelo('cogumelo'), modelo('esqueleto'), modelo('ouro'), cru('cacador'), modelo('portal')]);
   const cena = new THREE.Scene(), rocha = mats.caverna, rnd = sorteio(17); for (const g of d.geos) { const m = new THREE.Mesh(g, rocha); m.name = 'rocha'; FX.forEach((c) => m.layers.enable(c)); cena.add(m); }
   let bruta = new MeshBVH(colisao(d.geos), { maxLeafSize: 8 }); const raio = new THREE.Ray(), tiro = (o, dir, max = 60) => { raio.origin.copy(o); raio.direction.copy(dir); const h = bruta.raycastFirst(raio, THREE.DoubleSide); return h && h.distance < max ? h : null; }, LADOS = Array.from({ length: 8 }, (_, k) => V(Math.cos(k * 0.785), 0, Math.sin(k * 0.785))), BAIXO = V(0, -1, 0), CIMA = V(0, 1, 0), chao = (x, z, y = 2) => { const h = tiro(V(x, y, z), BAIXO); return h ? { y: h.point.y, n: h.face.normal.clone().multiplyScalar(h.face.normal.y < 0 ? -1 : 1) } : null; };
   // as pedras do caminho entram na rocha: agua, plantas e raios ja contam com elas
@@ -72,9 +72,9 @@ export async function criaCaverna({ r, cfg, U, mats, avisa }) {
   // ---------- a fase: lajes, estacas, pontos salvos, plantas e armadilhas ----------
   const part = new Particulas(cena, cfg, U, { caverna: true, lum }), fios2 = new Cordas(cena, 96, matFio);
   const fase = criaFase(cena, { U, mats, tiro, lago, part, cordas: fios2, rede, poste, rochedo, camadas: FX }), forca = (x, z) => corrente(x, z, cr).length();
-  const enf = criaEnfeites(cena, U, { tiro, chao, fundo, d, camadas: FX, bicos: BICOS, part, modelos: { placa, barril, poste, muro, cogumelo, formacao } }), luzPoste = lum.l.find((l) => l.fixo); pecas.push({ l: luzPoste, brasa: enf.brasa, forca: 1 });
+  const enf = criaEnfeites(cena, U, { tiro, chao, fundo, d, camadas: FX, bicos: BICOS, part, modelos: { placa, barril, poste, muro, cogumelo, formacao, esqueleto } }), luzPoste = lum.l.find((l) => l.fixo); pecas.push({ l: luzPoste, brasa: enf.brasa, forca: 1 });
   const cabe = (x, z) => !tiro(V(x, 0.05, z), CIMA, 2.3) && LADOS.every((l) => !tiro(V(x, 0.45, z), l, 0.75) && !tiro(V(x, 1.1, z), l, 0.75)); // o pato em pe na folha nao encosta na rocha
-  const plantas = criaPendentes(cena, U, cipo, { tiro, lampadas: d.lampadas, rota: ROTA, d, borda: d.sol ? beiraDo(d.sol) : [] }), folhas = criaVitorias(cena, vitoria, { fixas: VITORIAS, fundo, forca, d, lago, part, cabe, longe: (x, z, r) => cabe(x, z) && fase.jangadas.every((j) => Math.hypot(j.m.position.x - x, j.m.position.z - z) > r + 1.5) && Math.hypot(ESTACAS.x - x, ESTACAS.z - z) > r + 2 && ROTA.every((q) => Math.hypot(q[0] - x, q[2] - z) > r + 1.2) && enf.livre(x, z, r) }), brilhos = criaBrilhos(cena, U, d.brilhos); criaVagalumes(cena, U, d.brilhos, part); fase.jangadas.push(...folhas.jangadas);
+  const plantas = criaPendentes(cena, U, cipo, { tiro, lampadas: d.lampadas, rota: ROTA, d, borda: d.sol ? beiraDo(d.sol) : [] }), folhas = criaVitorias(cena, vitoria, { n: 15, fixas: VITORIAS, fundo, forca, d, lago, part, cabe, longe: (x, z, r) => cabe(x, z) && fase.jangadas.every((j) => Math.hypot(j.m.position.x - x, j.m.position.z - z) > r + 1.5) && Math.hypot(ESTACAS.x - x, ESTACAS.z - z) > r + 2 && distRota(x, z) > r + 2.8 && enf.livre(x, z, r) }), brilhos = criaBrilhos(cena, U, d.brilhos); criaVagalumes(cena, U, d.brilhos, part); fase.jangadas.push(...folhas.jangadas);
   const bicos = BICOS.map(([x, y, z]) => ({ p: V(x, y, z), viva: true, s: 1 })), ouros = criaBicos(cena, bicos, ouro, { veste: acende, luz: 0.13, camadas: [CAMADA.SOMBRA] });
 
   // ---------- goteiras: saem do teto em cima da agua ----------
@@ -88,7 +88,7 @@ export async function criaCaverna({ r, cfg, U, mats, avisa }) {
   const relva = criaRelva(cena, U, { r, bvh, fontes: [...d.geos.map((geo) => ({ geo })), ...pedras.geos.map((geo) => ({ geo })), ...fase.lajes.map((m) => ({ geo: m.geometry, dono: m }))] }); mapa.sopro = relva.sopro; mapa.grama = relva.tem;
   const FR = new THREE.Color();
   // o reflexo do rio so guarda pedra, lanterna, brilho, laje e pato: o resto nao se nota na agua e pesa
-  cena.traverse((m) => { if ((m.isMesh || m.isPoints) && /^(mina|portal|pedras|ponto salvo|poste|cama|bicos|armadilha|rochas|contorno|cordas|placa|barril|cogumelo|muro|rede|marca)/.test(m.name) && m.layers.isEnabled(0)) { m.layers.disable(0); m.layers.enable(CAMADA.SEM_REFLEXO); } });
+  cena.traverse((m) => { if ((m.isMesh || m.isPoints) && /^(mina|portal|pedras|ponto salvo|poste|cama|bicos|armadilha|rochas|contorno|cordas|placa|barril|cogumelo|muro|rede|marca|esqueleto)/.test(m.name) && m.layers.isEnabled(0)) { m.layers.disable(0); m.layers.enable(CAMADA.SEM_REFLEXO); } });
   cena.traverse((m) => { if (m.isMesh && /^(rocha|rochedo|laje|carrinho)$/.test(m.name) && !m.isInstancedMesh && !m.material.transparent && !m.material.alphaTest && m.material.side === THREE.FrontSide) m.layers.enable(CAMADA.ANTES); });
   return {
     nome: 'caverna', cena, mapa, lago, part, lum, sol: null, pocas, claro: 0.62, inicio: { pos: V(1.5, 0.4, 6.1), giro: Math.PI, yaw: 0.12 }, volta: { pos: portal.frente.clone(), giro: portal.giroSaida }, festa: 'Todos os bicos de ouro da caverna! O portal espera no fundo do salão.', dicaVolta: 'De volta à caverna. Os bicos de ouro que faltam brilham no escuro.', dica: 'O chão é só o rio: pule de pedra em pedra. A correnteza traz você de volta.',

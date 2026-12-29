@@ -27,15 +27,21 @@
     <div class="ataque" id="ataque" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><circle class="anel" cx="50" cy="50" r="45" pathLength="1"/></svg><img src="/hud/quack.webp" alt="" width="640" height="511"><kbd id="ataque-tecla">F</kbd></div>
     <p id="dica" class="dica"></p>
   </div>
-  <button id="b-luz" class="b-luz" type="button" hidden aria-expanded="false">Ajustes <kbd>G</kbd></button>
+  <button id="b-luz" class="b-luz" type="button" hidden aria-expanded="false"><span id="luz-nome">Ajustes</span> <kbd>G</kbd></button>
 
   <main id="abertura">
     <h1 class="so-leitor">Duckbound</h1>
     <div class="palco">
-      <img class="arte" src="/arte/abertura.webp" alt="O pato xerife com o laço na mão, na entrada da mina, ao lado de um patinho e de um carrinho cheio de ouro" width="1344" height="756">
+      <img class="arte" src="/arte/abertura.webp" alt="O pato xerife encostado num toco, com um patinho ao lado, numa caverna com trilhos, um carrinho de mina e casas de madeira" width="1344" height="756">
       <div class="carga" id="carga"><p id="estado" role="status">Carregando a caverna…</p><div class="barra" id="barra"><i></i></div></div>
-      <button id="b-jogar" type="button" aria-label="Jogar" hidden><img src="/arte/jogar.webp" alt="" width="670" height="200"></button>
     </div>
+    <nav class="palco menu" id="menu" aria-label="Menu principal">
+      <button id="b-novo" type="button" lang="en" disabled><img src="/arte/novo.webp" alt="New Game"></button>
+      <button id="b-carregar" type="button" lang="en" disabled><img src="/arte/carregar.webp" alt="Load Game"></button>
+      <button id="b-opcoes" type="button" lang="en" aria-expanded="false" disabled><img src="/arte/opcoes.webp" alt="Options"></button>
+      <button id="b-sair" type="button" lang="en" disabled><img src="/arte/sair.webp" alt="Quit"></button>
+      <p id="m-dica" role="status"></p>
+    </nav>
     <button id="b-ajuda" type="button" aria-expanded="false" aria-controls="ajuda" hidden>Como jogar</button>
     <section id="ajuda" aria-label="Como jogar" hidden>
       <dl class="teclas">
@@ -50,6 +56,8 @@
       <p class="nota" id="nota-controle" hidden>No controle: X pula e plana, quadrado solta o QUACK, R2 corre.</p>
     </section>
   </main>
+  <dialog id="confirma" aria-labelledby="c-texto"><p id="c-texto"></p><div><button id="c-sim" type="button">Começar do zero</button><button id="c-nao" type="button">Cancelar</button></div></dialog>
+  <section id="tchau" aria-label="Fim de jogo" hidden><p>Até a próxima, xerife!</p><span>O jogo parou. Pode fechar esta aba.</span><button id="b-volta" type="button">Voltar à tela inicial</button></section>
 
   <div id="veu" role="status"><i class="malha" aria-hidden="true"></i><img id="capturado" src="/hud/capturado.webp" alt="Capturado! O pato atrás das grades" width="1080" height="521"><p id="veu-texto"></p></div>
 

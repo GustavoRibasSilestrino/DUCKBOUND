@@ -30,7 +30,7 @@ No controle: X (PlayStation) ou A (Xbox) pula e plana, quadrado ou X solta o QUA
 | Perigo | Como funciona | Como sair |
 | --- | --- | --- |
 | Rio | a correnteza leva o pato de volta para o começo; saindo da água o pulo é um só | pedras baixas de resgate |
-| Vitórias-régias | todas seguram o pato, mas cedem no meio, dobram e afundam em uns dois segundos; vazias, voltam ao normal | pisar e pular logo |
+| Vitórias-régias | poucas e longe do caminho; todas seguram o pato, mas cedem no meio, dobram e afundam em cerca de um segundo; quem sobe nelas vindo do rio está encharcado e só dá um pulo, sem planar | pisar e pular logo |
 | Pedras do teto | estalactites que se soltam quando o pato passa e pedras que caem de tempos em tempos; o alvo no chão avisa antes | sair do alvo; o QUACK quebra a pedra no ar |
 | Redes enroladas no teto | tremem meio segundo e caem em cima de quem passa | sair de baixo, ou QUACK |
 | Fardos de rede | pendurados por uma corda, balançam atravessados nos pulos | esperar o ritmo; o QUACK os joga longe por alguns segundos |
@@ -43,7 +43,11 @@ Preso na rede, aperte pular bem rápido; se o tempo acabar, o pato volta ao últ
 
 ## Telas
 
-A abertura usa a arte em `public/arte/`: a barra de carregar aparece dentro da placa, que vira o botão JOGAR quando o jogo está pronto, e "Como jogar" mostra os controles. Quem é pego vê `public/hud/capturado.webp`. O ícone do site são os arquivos `favicon.ico`, `icone-*.png` e `apple-touch-icon.png` em `public/`.
+A tela inicial usa a arte em `public/arte/abertura.webp` (sem as palavras) e o menu fica por cima da pedra, cada palavra na sua imagem: New Game começa do zero (e pede confirmação se houver jogo salvo), Load Game continua de onde parou, Options abre o painel e Quit fecha a aba ou, quando o navegador não deixa, para o jogo e se despede. Funciona com mouse, setas e Enter, controle e toque; no celular as palavras viram tábuas grandes. No painel, "Voltar para a tela inicial" traz o menu de volta.
+
+O jogo salva sozinho no navegador (`src/jogo/progresso.js`): o lugar, o último ponto salvo e os bicos recolhidos em cada mapa.
+
+Quem é pego vê `public/hud/capturado.webp`. O ícone do site são os arquivos `favicon.ico`, `icone-*.png` e `apple-touch-icon.png` em `public/`.
 
 ## Gráficos
 
@@ -55,7 +59,7 @@ O jogo já abre com os gráficos prontos, e cada lugar (caverna e oásis) tem o 
 | Ruído procedural (pedra, caverna, areia, relva, madeira) | `src/render/ruido.js` |
 | Normal map, roughness e oclusão | `src/render/ruido.js` e `src/render/materiais.js` |
 | Céu em HDRI, que também ilumina o oásis | `src/render/ceu.js`, `public/ceu/` |
-| Reflexo planar no rio | `src/render/agua.js` |
+| Água turquesa e transparente, com rede de luz no fundo, brilhos miúdos e reflexo planar | `src/render/agua.js` |
 | Pedras com cara de desenho: luz em degraus e um contorno bem fraquinho, igual em todas | `src/render/contorno.js` |
 | Paredes: a parede de pedra enviada, costurada num ladrilho que repete e esculpida na malha | `src/render/materiais.js`; o ladrilho (`public/texturas/`) é feito por `blender/parede_1_assa.mjs` e `parede_2_webp.py` |
 | Grama que deita com o pato, o pouso, o QUACK e as pedras que caem | `src/mundo/relva.js` |
@@ -75,7 +79,7 @@ O padrão é a qualidade alta (no celular, a escolha é automática). A imagem s
 | Entrada da mina | `src/mundo/mina.js` | `public/modelos/mina.glb` (peças feitas em `blender/mina_1_objetos.py`) e `carrinho.glb` |
 | Plantas, vitórias-régias, musgo e cristais | `src/mundo/flora.js` | `cipo.glb` e `vitoria.glb`; o resto é montado no código |
 | Pedras do caminho, placas penduradas e pedras que caem | `src/mundo/rochedos.js` | `rochedo.glb`, um modelo só para todas |
-| Placa, postes, barris, cogumelos, muros e formações de pedra | `src/mundo/enfeites.js` | `placa`, `poste`, `barril`, `cogumelo`, `muro` e `formacao` em `public/modelos/` |
+| Placa, postes, barris, cogumelos, muros, formações de pedra e o esqueleto no fundo do lago | `src/mundo/enfeites.js` | `placa`, `poste`, `barril`, `cogumelo`, `muro`, `formacao` e `esqueleto` em `public/modelos/` |
 | Lanternas | `src/mundo/lanternas.js` | `public/modelos/lanternas.glb`, 15 peças; `PECA` em `caverna.js` diz qual vai em cada ponto de luz |
 | Oásis | `src/mundo/oasis.js` e `src/mundo/mapa.js` | montado no código, com as pedras e os cactos em `public/modelos/` |
 
