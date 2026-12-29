@@ -1,7 +1,7 @@
 // O pato xerife: capsula contra a BVH, corrida, pulo duplo, planar batendo asas e nado.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { altura, suave } from '../mundo/terreno.js';
+import { CAMADA } from '../render/pipeline.js';
 
 const ESC = 1.72, RAIO = 0.36, ALT = 1.5, G = 23, V = () => new THREE.Vector3();
 // [velocidade em m/s que toca a animacao em 1x, ritmo minimo, ritmo maximo]: as pernas do pato sao curtas, entao a passada acelera
@@ -9,20 +9,23 @@ const RITMO = { Andar: [1.3, 0.7, 1.8], Correr: [3.6, 0.8, 1.6], Disparar: [4.8,
 const aprox = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 export class Jogador {
-  constructor(mapa, lago, part, inicio) { this.mapa = mapa; this.lago = lago; this.part = part; this.inicio = inicio; this.pos = V().copy(inicio); this.pos.y = altura(inicio.x, inicio.z) + 0.05; this.vel = V(); this.giro = Math.PI; this.chao = true; this.coiote = 0; this.pulos = 0; this.buf = 0; this.nada = false; this.plana = false; this.grupo = new THREE.Group(); this.corpo = new THREE.Group(); this.grupo.add(this.corpo); this.estica = 0; this.vEst = 0; this.incl = 0; this.parado = 0; this.tPasso = 0; this.estrelas = 0; this._s = { seg: new THREE.Line3(), box: new THREE.Box3(), a: V(), b: V(), d: V() }; }
-  async carrega(cena) {
-    const g = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}modelos/pato.glb`); const m = g.scene; m.scale.setScalar(ESC); m.rotation.y = 0; this.corpo.add(m); cena.add(this.grupo);
-    m.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.malha = o; const k = o.material; for (const t of [k.map, k.normalMap, k.roughnessMap]) if (t) t.anisotropy = 4; } });
+  constructor() { this.pos = V(); this.vel = V(); this.giro = Math.PI; this.chao = true; this.coiote = 0; this.pulos = 0; this.buf = 0; this.nada = false; this.plana = false; this.grupo = new THREE.Group(); this.corpo = new THREE.Group(); this.grupo.add(this.corpo); this.estica = 0; this.vEst = 0; this.incl = 0; this.parado = 0; this.tPasso = 0; this.estrelas = 0; this._s = { seg: new THREE.Line3(), box: new THREE.Box3(), a: V(), b: V(), d: V() }; }
+  // muda de lugar: outro mapa, outra agua, outras particulas
+  entra(lugar, ponto) { this.mapa = lugar.mapa; this.lago = lugar.lago; this.part = lugar.part; this.inicio = lugar.inicio; lugar.cena.add(this.grupo); this.poe(ponto); this.jang = null; this.nada = this.plana = false; this.chao = true; this.estrelas = this.mapa.estrelas.filter((e) => !e.viva).length; }
+  poe(ponto, dy = 0.05) { this.pos.copy(ponto.pos); this.pos.y = this.mapa.chao(ponto.pos.x, ponto.pos.z) + dy; this.vel.set(0, 0, 0); this.giro = ponto.giro ?? Math.PI; }
+  async carrega() {
+    const g = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}modelos/pato.glb`); const m = g.scene; m.scale.setScalar(ESC); m.rotation.y = 0; this.corpo.add(m);
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.layers.enable(CAMADA.SOMBRA); this.malha = o; const k = o.material; for (const t of [k.map, k.normalMap, k.roughnessMap]) if (t) t.anisotropy = 4; } });
     this.mix = new THREE.AnimationMixer(m); this.ac = {}; for (const c of g.animations) { const a = (this.ac[c.name] = this.mix.clipAction(c)); if (['Pular', 'Pousar', 'Festa', 'Olhar', 'Levantar'].includes(c.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } this.troca('Parado', 0);
   }
   troca(nome, t = 0.14, vel = 1) { const a = this.ac[nome]; if (!a) return; if (this.at !== a) { a.reset().setEffectiveWeight(1).play(); if (this.at) this.at.crossFadeTo(a, t, false); else a.play(); this.at = a; this.nome = nome; } a.timeScale = vel; }
-  renasce() { this.pos.copy(this.inicio); this.pos.y = altura(this.pos.x, this.pos.z) + 0.6; this.vel.set(0, 0, 0); this.levanta(); }
+  renasce() { this.poe(this.inicio, 0.6); this.levanta(); }
   // tombo: fica no chao e se levanta (animacao Zombie Stand Up); depois de um segundo e meio, andar ou pular interrompe
   levanta(corte = 0) { const a = this.ac?.Levantar; if (!a) return; this.troca('Levantar', corte, 1.35); this.tLev = a.getClip().duration / 1.35; }
   passo(dt, e, camYaw, t) {
     const v = this.vel, p = this.pos; this.tLev = Math.max(0, (this.tLev ?? 0) - dt); const preso = this.tLev > 0.75; if (this.tLev > 0 && !preso && (e.x || e.z || e.pulou)) this.tLev = 0; let mx = preso ? 0 : e.x, mz = preso ? 0 : e.z; const ml = Math.min(1, Math.hypot(mx, mz)); let dx = 0, dz = 0;
     if (ml > 0.08) { const s = Math.sin(camYaw), c = Math.cos(camYaw); dx = (mx * c + mz * s) / Math.max(ml, 1e-3); dz = (-mx * s + mz * c) / Math.max(ml, 1e-3); this.parado = 0; } else this.parado += dt;
-    const fundo = altura(p.x, p.z), agua = Math.abs(fundo) > 0 && fundo < -0.55 && Math.hypot(p.x, p.z) < 37, LINHA = -0.62; const naAgua = agua && p.y < LINHA + 0.1; if (naAgua && !this.nada && v.y < -2) { this.part.solta('gota', { x: p.x, y: 0, z: p.z }, 26, { sobe: 4.5, espalha: 1.5 }); this.lago.anel(p.x, p.z, t, 1.4); } this.nada = naAgua;
+    const fundo = this.mapa.fundo(p.x, p.z), agua = fundo < -0.55, LINHA = -0.62; const naAgua = agua && p.y < LINHA + 0.1; if (naAgua && !this.nada && v.y < -2) { this.part.solta('gota', { x: p.x, y: 0, z: p.z }, 26, { sobe: 4.5, espalha: 1.5 }); this.lago.anel(p.x, p.z, t, 1.4); } this.nada = naAgua;
     // so para tras, sem correr: anda de costas olhando para frente. Com Shift ele vira e corre para a camera
     if (this.chao) this.costas = !this.nada && !e.corre && ml > 0.08 && mz > 0.35 * ml; else if (this.nada || ml < 0.08) this.costas = false;
     const max = (this.nada ? 3.3 : e.corre ? 8.4 : this.costas ? 3.5 : 5.6) * ml, ac = this.chao ? (ml > 0.08 ? 13 : 15) : this.nada ? 5 : 5.5; v.x = aprox(v.x, dx * max, ac, dt); v.z = aprox(v.z, dz * max, ac, dt);

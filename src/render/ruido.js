@@ -32,6 +32,13 @@ const SUPERFICIES = {
     cor=mix(vec3(.55,.185,.075),vec3(.80,.36,.16),faixa); cor=mix(cor,vec3(.88,.56,.33),smoothstep(.78,.96,h21(vec2(ic,17.)))*.8);
     cor*=.80+.60*fino+.22*degrau; cor=mix(cor*.55,cor,mix(1.,racha,.6)); cor*=.93+.14*cel.y;
     rug=.80+.16*fino-.12*degrau;` },
+  caverna: { forca: 6.5, corpo: /* glsl */ `
+    // rocha de caverna: faces lascadas em dois tamanhos, grao mineral e fendas so em algumas manchas
+    float w=fbm(uv*vec2(3.),vec2(3.))*uDist; vec2 a=celula(uv*vec2(5.)+w*.9,vec2(5.)),b=celula(uv*vec2(13.)+w*1.6+3.,vec2(13.)); float fino=fbm(uv*vec2(16.),vec2(16.)),gr=fbm(uv*72.,vec2(72.)),lisa=smoothstep(-.1,.35,gn(uv*3.+7.,vec2(3.)));
+    float onde=smoothstep(.02,.34,gn(uv*2.+5.,vec2(2.))+.35*gn(uv*7.,vec2(7.))); float f1=mix(mix(.86,1.,smoothstep(.0,.20,a.x)),smoothstep(.0,.07,a.x),onde),f2=mix(1.,smoothstep(.0,.13,b.x),.25+.5*onde); vec2 q=fract(uv*5.+w*.9)-.5; float inc=dot(q,vec2(h21(vec2(a.y,2.)),h21(vec2(a.y,7.)))-.5);
+    h=.30*a.y+.40*inc+.13*f1+.17*b.y*(1.-lisa*.6)+.06*f2+.30*fino+.09*gr+.02;
+    cor=mix(vec3(.24,.225,.215),vec3(.46,.41,.355),clamp(.35+.5*a.y+.8*fino,0.,1.)); cor=mix(cor,vec3(.34,.37,.40),b.y*.35); cor=mix(cor,vec3(.55,.40,.25),smoothstep(.80,.97,b.y)*.45); cor*=mix(.55,1.,f1)*mix(.80,1.,f2); cor*=.90+.42*gr;
+    rug=.74+.22*fino-.14*lisa;` },
   areia: { forca: 2.6, corpo: /* glsl */ `
     float w=fbm(uv*vec2(3.,4.),vec2(3.,4.))*uDist; float f=uv.y*22.+uv.x*3.+w*9.; float on=pow(.5+.5*sin(f*6.28318),1.5);
     float mas=smoothstep(-.15,.25,gn(uv*3.,vec2(3.))); float gr=fbm(uv*60.,vec2(60.)); vec2 ped=celula(uv*26.,vec2(26.)); float seixo=smoothstep(.18,.5,ped.x)*step(.90,ped.y);

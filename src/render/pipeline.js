@@ -9,10 +9,10 @@ const DEPTH = /* glsl */ `
 uniform highp sampler2D tDepth; uniform mat4 uInvVP; uniform vec3 uCam;
 vec3 mundo(vec2 uv,float d){ vec4 p=uInvVP*vec4(vec3(uv,d)*2.-1.,1.); return p.xyz/p.w; }`;
 
-export const CAMADA = { SEM_REFLEXO: 1, PARTICULAS: 2, MOVEL: 5 };
+export const CAMADA = { SEM_REFLEXO: 1, PARTICULAS: 2, SOMBRA: 3, FIXA: 4, MOVEL: 5 };
 
 export class Pipeline {
-  constructor(renderer, cfg, U) {
+  constructor(renderer, cfg, U, luzes) { // luzes = { LU, GLSL_LUZ } dos pendentes
     this.r = renderer; this.cfg = cfg; this.q = new FullScreenQuad(); this.escala = 1; this.tam = new THREE.Vector2(); this.moveis = []; this.lampioes = [];
     const V = (v) => ({ value: v }), M4 = () => V(new THREE.Matrix4());
     this.u = { tDepth: V(null), uInvVP: M4(), uVPant: M4(), uCam: V(new THREE.Vector3()), uTempo: U.uTempo, tGeral: U.tGeral, uSolDir: U.uSolDir, uSolCor: U.uSolCor };
@@ -55,6 +55,16 @@ export class Pipeline {
         L1/=1.+dot(L1,vec3(.2126,.7152,.0722))*.55;
         for(int i=0;i<4;i++){ vec3 q=uCam-uLamp[i].xyz; float b=dot(q,D),h=sqrt(max(dot(q,q)-b*b,.02)); L1+=uLampCor*uLamp[i].w*(atan((M+b)/h)-atan(b/h))/h*.045*uForca*(.4+uDens); }
         gl_FragColor=vec4(L1,min(lin,900.)); }`, { PASSOS: 20 });
+    // --- luz volumetrica da caverna: cada pendente e integrado pelo angulo (amostras onde o brilho esta), lendo as sombras dele ---
+    this.volCav = passe({ ...u, ...luzes.LU, uDens: V(0.5), uForca: V(1), uPoeira: V(0.6), uFrente: V(new THREE.Vector3()) }, /* glsl */ `
+      ${DEPTH} uniform sampler2D tGeral; uniform vec3 uFrente; uniform float uDens,uForca,uPoeira,uTempo; ${luzes.GLSL_LUZ}
+      float bayer(vec2 p){ ivec2 i=ivec2(mod(p,4.)); int k=i.x+i.y*4; int b[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(b[k])+.5)/16.; }
+      void main(){ float d=texture2D(tDepth,vUv).r; vec3 P=mundo(vUv,d),D=P-uCam; float L=length(D); D/=L; float lin=L*dot(D,uFrente),j=bayer(gl_FragCoord.xy); vec3 S=vec3(0.);
+        for(int i=0;i<NL;i++){ vec3 q=uLP[i].xyz-uCam; float b=dot(q,D),h2=max(dot(q,q)-b*b,0.); if(h2>81.) continue; float R=sqrt(81.-h2),t0=max(0.,b-R),t1=min(L,b+R); if(t1<=t0) continue; float h=sqrt(h2+.10),A=atan((t0-b)/h),B=atan((t1-b)/h),s=0.;
+          for(int k=0;k<PASSOS;k++){ float t=clamp(b+h*tan(mix(A,B,(float(k)+j)/float(PASSOS))),t0,t1); vec3 p=uCam+D*t,l=uLP[i].xyz-p; float r=length(l); float v=abertura(uLR[i].w,l.y/r)*smoothstep(9.,3.,r); if(v>.02&&p.y>-.1) v*=sombraP(i,p,0.); else v=0.;
+            if(v>0.){ float n=textureLod(tGeral,p.xz*.055+vec2(p.y*.09,-p.y*.07)+uTempo*vec2(.004,.002),0.).r*textureLod(tGeral,p.zy*.08+uTempo*vec2(-.003,.0015),0.).g*4.; v*=mix(1.,clamp(n*n*.9,0.,2.4),uPoeira); } s+=v; }
+          S+=uLCor*uLP[i].w*s/float(PASSOS)*(B-A)/h; }
+        S*=uDens*uForca*.0062; S/=1.+dot(S,vec3(.2126,.7152,.0722))*.8; gl_FragColor=vec4(S,min(lin,900.)); }`, { PASSOS: 5 });
     this.volBlur = passe({ tA: V(null), uPx: V(new THREE.Vector2()) }, /* glsl */ `uniform sampler2D tA; uniform vec2 uPx;
       void main(){ vec4 c=texture2D(tA,vUv); vec3 s=vec3(0.); float w=0.; for(int y=0;y<4;y++) for(int x=0;x<4;x++){ vec4 k=texture2D(tA,vUv+(vec2(x,y)-1.5+.5)*uPx); float q=exp(-abs(k.a-c.a)/(c.a*.06+.15)); s+=k.rgb*q; w+=q; } gl_FragColor=vec4(s/max(w,1e-3),c.a); }`);
 
@@ -113,7 +123,7 @@ export class Pipeline {
   }
 
   nivel(n) {
-    this.n = n; this.volMat.defines.PASSOS = n.passos; this.volMat.needsUpdate = true; this.mbMat.defines.N = n.blur; this.mbMat.needsUpdate = true; this.saida.uniforms.uFxaa.value = n.msaa ? 0 : 1;
+    this.n = n; this.volMat.defines.PASSOS = n.passos; this.volMat.needsUpdate = true; this.volCav.defines.PASSOS = n.cone; this.volCav.needsUpdate = true; this.mbMat.defines.N = n.blur; this.mbMat.needsUpdate = true; this.saida.uniforms.uFxaa.value = n.msaa ? 0 : 1;
     this.cena?.dispose(); this.cena?.depthTexture?.dispose(); this.cena = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: n.msaa, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
     this.mips.forEach((m) => m.dispose()); this.mips = Array.from({ length: n.bloom }, () => alvo()); this.tamanho(this.L || 4, this.A || 4);
   }
@@ -127,7 +137,9 @@ export class Pipeline {
     o.onBeforeRender = (r, s, c, g, mat) => { if (mat !== this.velMat) return; mat.uniforms.uMAnt.value.copy(m.ant); mat.uniforms.tOssosAnt.value = m.ossos; mat.uniformsNeedUpdate = true; }; }); }
   _p(mat, rt) { this.r.setRenderTarget(rt); this.q.material = mat; this.q.render(this.r); }
 
-  render(cena, cam, sol, dt) {
+  // corta o rastro quando a camera pula (troca de lugar)
+  esquece() { this.ok = false; for (const m of this.moveis) { m.o.updateWorldMatrix(true, false); m.ant.copy(m.o.matrixWorld); } }
+  render(cena, cam, sol, dt) { // sol = null na caverna
     const { r, u, cfg, n } = this, c = cfg; r.setRenderTarget(this.cena); r.clear(); r.render(cena, cam);
     u.tDepth.value = this.cena.depthTexture; const vp = (this._vp ??= new THREE.Matrix4()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); u.uInvVP.value.copy(vp).invert(); u.uCam.value.setFromMatrixPosition(cam.matrixWorld);
     const fr = cam.getWorldDirection(this._f ??= new THREE.Vector3()); if (!this.ok) { u.uVPant.value.copy(vp); this.ok = true; }
@@ -137,9 +149,9 @@ export class Pipeline {
       this.velMat.uniforms.uPx.value.set(1 / this.vel.width, 1 / this.vel.height); const cm = cam.layers.mask, bg = cena.background, env = cena.environment; cam.layers.set(CAMADA.MOVEL); cena.overrideMaterial = this.velMat; cena.background = null; cena.environment = null;
       r.setRenderTarget(this.vel); r.setClearColor(0, 0); r.clear(); r.render(cena, cam); cena.overrideMaterial = null; cena.background = bg; cena.environment = env; cam.layers.mask = cm;
     }
-    const vo = c.volumetrica, usaV = vo.ligado && vo.forca > 0 && sol.shadow.map?.depthTexture;
-    if (usaV) { const q = this.volMat.uniforms; q.tSombra.value = sol.shadow.map.depthTexture; q.uSombraM.value.copy(sol.shadow.matrix); q.uDens.value = vo.densidade; q.uForca.value = vo.forca; q.uG.value = vo.foco; q.uPoeira.value = vo.poeira; q.uFrente.value.copy(fr); this.lampioes.forEach((l, i) => i < 4 && q.uLamp.value[i].copy(l));
-      this._p(this.volMat, this.vol); this.volBlur.uniforms.tA.value = this.vol.texture; this.volBlur.uniforms.uPx.value.set(1 / this.vol.width, 1 / this.vol.height); this._p(this.volBlur, this.vol2); }
+    const vo = c.volumetrica, usaV = vo.ligado && vo.forca > 0 && (!sol || sol.shadow.map?.depthTexture);
+    if (usaV) { const vm = sol ? this.volMat : this.volCav, q = vm.uniforms; if (sol) { q.tSombra.value = sol.shadow.map.depthTexture; q.uSombraM.value.copy(sol.shadow.matrix); q.uG.value = vo.foco; this.lampioes.forEach((l, i) => i < 4 && q.uLamp.value[i].copy(l)); } q.uDens.value = vo.densidade; q.uForca.value = vo.forca; q.uPoeira.value = vo.poeira; q.uFrente.value.copy(fr);
+      this._p(vm, this.vol); this.volBlur.uniforms.tA.value = this.vol.texture; this.volBlur.uniforms.uPx.value.set(1 / this.vol.width, 1 / this.vol.height); this._p(this.volBlur, this.vol2); }
     let q = this.compMat.uniforms; q.tCena.value = this.cena.texture; q.tVol.value = this.vol2.texture; q.uVolPx.value.set(1 / this.vol.width, 1 / this.vol.height); q.uFrente.value.copy(fr); q.uNev.value = c.nevoa.ligado ? c.nevoa.densidade : 0; q.uNevCor.value.set(c.nevoa.cor); q.uVolLig.value = usaV ? 1 : 0; this._p(this.compMat, this.comp);
     let img = this.comp;
     if (mb) { q = this.mbMat.uniforms; q.tCor.value = img.texture; q.tVel.value = this.vel.texture; q.uForca.value = c.motionBlur.forca * Math.min(1.5, (1 / 60) / Math.max(dt, 1e-3)); q.uMax.value = c.motionBlur.maximo; q.uAsp.value = this.L / this.A; this._p(this.mbMat, this.blur); img = this.blur; }

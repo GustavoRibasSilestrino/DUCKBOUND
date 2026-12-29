@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>DUCKBOUND</title>
-  <meta name="description" content="DUCKBOUND: um pato xerife, um oásis no deserto e um céu inteiro para planar. Jogo de plataforma 3D no navegador.">
-  <meta name="theme-color" content="#1b2f6b">
+  <meta name="description" content="DUCKBOUND: um pato xerife, uma caverna escura iluminada por pendentes e um portal para o oásis. Jogo de plataforma 3D no navegador.">
+  <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d3f9c'/%3E%3Cpath d='M16 4l3.5 7.6 8.3.9-6.2 5.6 1.8 8.2L16 22.1l-7.4 4.2 1.8-8.2L4.200 12.500l8.300-.9z' fill='%23ffc23d'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -15,11 +15,11 @@
     <div class="placar" aria-live="polite"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.500l4 8.700 9.500 1.100-7 6.400 1.900 9.400L16 23.400l-8.400 4.700 1.900-9.400-7-6.400 9.500-1.100z"/></svg><b id="n-estrelas">0</b><span id="n-total"></span></div>
     <p id="dica" class="dica"></p>
   </div>
-  <button id="b-luz" class="b-luz" type="button" hidden aria-expanded="false">Iluminação <kbd>L</kbd></button>
+  <button id="b-luz" class="b-luz" type="button" hidden aria-expanded="false">Gráficos <kbd>G</kbd></button>
 
   <main id="abertura">
     <h1>Duckbound</h1>
-    <p class="linha" id="estado" role="status">Carregando o oásis…</p>
+    <p class="linha" id="estado" role="status">Carregando a caverna…</p>
     <div class="barra" id="barra"><i></i></div>
     <button id="b-jogar" type="button" hidden>Jogar</button>
     <dl class="teclas" id="teclas" hidden>
@@ -27,10 +27,12 @@
       <div><dt><kbd>Shift</kbd></dt><dd>correr</dd></div>
       <div><dt><kbd>Espaço</kbd></dt><dd>pular, de novo no ar para bater asas, segurar para planar</dd></div>
       <div><dt>Mouse</dt><dd>olhar em volta</dd></div>
-      <div><dt><kbd>L</kbd></dt><dd>painel de iluminação</dd></div>
+      <div><dt><kbd>G</kbd></dt><dd>painel de gráficos</dd></div>
       <div><dt><kbd>R</kbd></dt><dd>voltar ao começo</dd></div>
     </dl>
   </main>
+
+  <div id="veu" role="status"><p id="veu-texto"></p></div>
 
   <div id="toque" hidden>
     <div id="alavanca"><i></i></div>

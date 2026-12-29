@@ -1,8 +1,6 @@
 # DUCKBOUND
 
-Jogo de plataforma 3D com um pato xerife em um oásis de faroeste. Roda no navegador (Three.js + Vite).
-
-Esta primeira fase cuida do personagem, das animações e da iluminação. O cenário é provisório e será trocado pelos modelos definitivos.
+Jogo de plataforma 3D com um pato xerife. Começa numa caverna escura, iluminada só por pendentes rústicos presos no teto, e um portal no fundo dela leva ao oásis. Roda no navegador (Three.js + Vite).
 
 ## Rodar
 
@@ -21,28 +19,39 @@ Abra http://localhost:5190. Para gerar a versão final: `npm run build` (sai em 
 | Shift | correr |
 | Espaço | pular; de novo no ar bate as asas; segurar plana |
 | Mouse | olhar em volta; a roda aproxima e afasta |
-| L | painel de iluminação |
+| G (ou L) | painel de gráficos |
 | R | voltar ao começo |
 
 Também funciona com controle (gamepad) e com toque no celular.
 
-## Iluminação
+## Gráficos
 
-Tudo é ajustado ao vivo no painel (tecla L), e cada efeito pode ser ligado e desligado. O botão "Copiar ajustes" copia os valores; para virarem o padrão do jogo, cole em `PADRAO`, no arquivo `src/config.js`.
+O jogo já abre com os gráficos prontos, e cada lugar (caverna e oásis) tem o seu padrão em `src/config.js`: `PADRAO` é a base e `LUGARES` guarda o que muda em cada um. O painel (tecla G) ajusta tudo ao vivo, e "Voltar ao padrão do jogo" desfaz.
 
 | Efeito | Onde está |
 | --- | --- |
-| Ruído procedural (pedra, areia, relva, madeira) | `src/render/ruido.js` |
+| Pendentes: luz, balanço, tremor da chama, sombras e luz rebatida | `src/render/pendentes.js` |
+| Ruído procedural (pedra, caverna, areia, relva, madeira) | `src/render/ruido.js` |
 | Normal map, roughness e oclusão | `src/render/ruido.js` e `src/render/materiais.js` |
-| Céu em HDRI, que também ilumina a cena | `src/render/ceu.js`, `public/ceu/` |
-| Reflexo planar no lago, com partículas refletidas | `src/render/agua.js`, `src/render/particulas.js` |
+| Céu em HDRI, que também ilumina o oásis | `src/render/ceu.js`, `public/ceu/` |
+| Reflexo planar no lago e nas poças | `src/render/agua.js` |
+| Partículas: poeira na luz, mariposas, goteiras, vaga-lumes | `src/render/particulas.js` |
 | Luz volumétrica, névoa, motion blur, bloom e color grading | `src/render/pipeline.js` |
 
 A qualidade é escolhida pela placa de vídeo, e a resolução interna se adapta para buscar 60 quadros por segundo.
 
-## Trocar os elementos do mapa
+## Os lugares
 
-O cenário provisório inteiro é montado em `src/mundo/mapa.js`, um bloco por elemento (arco, cais, pérgola, cata-vento, jangadas, lampiões, palmeiras, cactos, estrelas). Para usar um modelo definitivo, coloque o `.glb` em `public/modelos/` e troque só o bloco daquele elemento. O que for passado como sólido entra na colisão sozinho.
+| Lugar | Código | Cenário |
+| --- | --- | --- |
+| Caverna | `src/mundo/caverna.js` | `blender/caverna_duckbound.blend`; `blender/gerar_caverna.sh` esculpe a rocha e calcula a luz rebatida |
+| Oásis | `src/mundo/oasis.js` e `src/mundo/mapa.js` | montado no código, com as pedras e os cactos em `public/modelos/` |
+
+## Colocar um modelo novo
+
+1. Modelos de IA costumam vir com milhões de triângulos. `blender/gerar_itens.sh` separa as peças, reduz, refaz o normal map e grava um `.glb` leve em `public/modelos/`. Os originais ficam fora do repositório.
+2. No código, `modelo('nome')` carrega o arquivo e `espalha(...)` posiciona as cópias (`src/mundo/itens.js`).
+3. Na caverna, passe o material por `acende(...)`: ele passa a receber a luz, a sombra e o rebatimento dos pendentes.
 
 ## O pato no Blender
 

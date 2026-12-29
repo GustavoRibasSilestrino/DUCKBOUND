@@ -3,18 +3,19 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import * as G from './geo.js';
 import { altura, normalT, criaTerreno, sorteio, ruido2, fbm2, SOL, PLATOS } from './terreno.js';
+import { espalha, colisao } from './itens.js';
 import { criaFolha, sombraFolha } from '../render/materiais.js';
 import { CAMADA } from '../render/pipeline.js';
 
 export const INICIO = new THREE.Vector3(0.6, 0, 33);
 const O = new THREE.Object3D(), V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
-export function criaMapa(cena, mats, cfg) {
+export function criaMapa(cena, mats, cfg, { pedras, cactos, portal }) {
   const rnd = sorteio(4), solidos = [], mapa = { lampioes: [], jangadas: [], estrelas: [], movel: [], grama: [] };
   const add = (g, m, { solido = true, sombra = true, recebe = true, nome = '' } = {}) => { const o = new THREE.Mesh(g, m); o.castShadow = sombra; o.receiveShadow = recebe; o.name = nome; cena.add(o); if (solido) solidos.push(g); return o; };
   const inst = (g, m, lista, { solido = null, sombra = true, camada, prof } = {}) => { if (!lista.length) return null; const o = new THREE.InstancedMesh(g, m, lista.length); lista.forEach((l, i) => { O.position.set(l.x, l.y, l.z); O.rotation.set(l.rx ?? 0, l.a ?? 0, l.rz ?? 0); if (l.n) { O.quaternion.setFromUnitVectors(Y, l.n); O.rotateY(l.a ?? 0); } typeof l.s === 'number' ? O.scale.setScalar(l.s) : O.scale.set(...l.s); O.updateMatrix(); o.setMatrixAt(i, O.matrix); if (solido) { const c = solido.clone(); c.applyMatrix4(O.matrix); solidos.push(c); } }); o.castShadow = sombra; o.receiveShadow = true; if (prof) o.customDepthMaterial = prof; if (camada !== undefined) o.layers.set(camada); o.computeBoundingSphere(); cena.add(o); return o; };
   const livre = []; const reserva = (x, z, r) => livre.push([x, z, r]); const cabe = (x, z, r = 0) => livre.every(([a, b, c]) => Math.hypot(x - a, z - b) > c + r);
-  reserva(INICIO.x, INICIO.z, 3.5); reserva(0, 20, 3); reserva(16, 24, 2.6); reserva(-11, 32, 4.5);
+  reserva(INICIO.x, INICIO.z, 3.5); reserva(0, 20, 3); reserva(16, 24, 2.6); reserva(-11, 32, 4.5); reserva(portal.malha.position.x, portal.malha.position.z, 7); solidos.push(...portal.geos);
 
   const terreno = criaTerreno(mats.terreno); cena.add(terreno); solidos.push(terreno.geometry);
 
@@ -23,12 +24,12 @@ export function criaMapa(cena, mats, cfg) {
   const garco = G.arco(C0, perp, 11.5, TOPO); add(garco, mats.rocha, { nome: 'arco' }); const pA = C0.clone().addScaledVector(perp, -11.5), pB = C0.clone().addScaledVector(perp, 11.5); reserva(pA.x, pA.z, 6); reserva(pB.x, pB.z, 6);
 
   // ---------- pedras ----------
-  const gp = [G.pedra(3, 7, 12, 1), G.pedra(8, 7, 10, 0.75), G.pedra(21, 7, 13, 1.25)], lp = [[], [], []];
-  const rocha = (k, x, z, s, af = 0.35, a = rnd() * 6.3) => { const e = Array.isArray(s) ? s : [s, s * (0.8 + rnd() * 0.4), s]; let piso = altura(x, z); for (let i = 0; i < 8; i++) piso = Math.min(piso, altura(x + Math.cos(i * 0.785) * e[0] * 0.75, z + Math.sin(i * 0.785) * e[2] * 0.75) + e[1] * 0.12); lp[k].push({ x, y: piso + e[1] * (0.62 - af), z, a, s: e, rx: (rnd() - 0.5) * 0.16, rz: (rnd() - 0.5) * 0.16 }); };
+  const PP = pedras.pecas, matP = pedras.mat.clone(); matP.color.set('#ffc490').multiplyScalar(1.25); const lp = [[], [], []], ALTAS = [1, 7, 10, 10, 15, 15, 20, 21, 22], TODAS = PP.map((_, i) => i);
+  const rocha = (k, x, z, s, af = 0.35, a = rnd() * 6.3) => { const e = Array.isArray(s) ? s : [s, s * (0.8 + rnd() * 0.4), s]; let piso = altura(x, z); for (let i = 0; i < 8; i++) piso = Math.min(piso, altura(x + Math.cos(i * 0.785) * e[0] * 0.75, z + Math.sin(i * 0.785) * e[2] * 0.75) + e[1] * 0.12); const l = e[1] / e[0] > 1.15 ? ALTAS : TODAS, q = l[Math.floor(rnd() * l.length)], t = PP[q].tam, f = (2.1 * e[0]) / Math.max(t.x, t.z); lp[k].push({ k: q, x, y: piso - 0.12 * t.y * f, z, a, s: [f, f * Math.min(1.5, Math.max(0.85, e[1] / e[0])), f] }); };
   for (let i = 0; i < 46; i++) { const a = rnd() * 6.283, r = 60 + rnd() * 9; const x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(Math.atan2(Math.sin(a - Math.atan2(SOL.z, SOL.x)), Math.cos(a - Math.atan2(SOL.z, SOL.x)))) < 0.3) continue; const s = 2.2 + rnd() * 4.2; rocha(i % 3, x, z, [s, s * (0.9 + rnd() * 1.3), s], 0.2); }
   for (let i = 0; i < 260 && lp[0].length + lp[1].length + lp[2].length < 92; i++) { const a = rnd() * 6.283, r = 20 + rnd() * 36, x = Math.cos(a) * r, z = Math.sin(a) * r, s = 0.35 + rnd() ** 3 * 2.1; if (!cabe(x, z, s + 0.6) || altura(x, z) < -0.9) continue; rocha(i % 3, x, z, s); reserva(x, z, s * 0.9); }
   for (const p of [pA, pB]) for (let i = 0; i < 5; i++) { const a = rnd() * 6.283; rocha(i % 3, p.x + Math.cos(a) * 5.2, p.z + Math.sin(a) * 5.2, 0.9 + rnd() * 1.3); }
-  const gs = [G.pedra(3, 3, 12, 1), G.pedra(8, 3, 10, 0.75), G.pedra(21, 3, 13, 1.25)]; lp.forEach((l, k) => inst(gp[k], mats.rocha, l, { solido: gs[k] }));
+  for (const m of espalha(cena, PP, matP, lp.flat(), { cel: 34, nome: 'pedras' })) solidos.push(m.geometry);
 
   // ---------- cais, pergola e cata-vento (madeira) ----------
   const W = [], T = G.tabua, K = G.toco; const cais = 0.62;
@@ -64,12 +65,12 @@ export function criaMapa(cena, mats, cfg) {
   mapa.luzes = Array.from({ length: 3 }, () => { const l = new THREE.PointLight(0xffa04a, 0, 11, 1.8); cena.add(l); return l; });
 
   // ---------- vegetacao ----------
-  const fPalma = criaFolha({ vento: 0.16, translucido: 0.55, chave: 'palma' }), fCacto = criaFolha({ vento: 0, translucido: 0.05, lados: THREE.FrontSide, chave: 'cacto', rug: 0.62 }), fJunco = criaFolha({ vento: 0.13, translucido: 0.5, chave: 'junco' }), fGrama = criaFolha({ vento: 0.16, translucido: 0.6, chave: 'grama', amassa: true }), sPalma = sombraFolha(0.16);
+  const fPalma = criaFolha({ vento: 0.16, translucido: 0.55, chave: 'palma' }), fJunco = criaFolha({ vento: 0.13, translucido: 0.5, chave: 'junco' }), fGrama = criaFolha({ vento: 0.16, translucido: 0.6, chave: 'grama', amassa: true }), sPalma = sombraFolha(0.16);
   const palm = [[], []]; for (const [x, z, s] of [[-5.9, -3.4, 0.92], [-8.4, -6.0, 0.72], [-17, 22, 1.05], [-19.4, 19.6, 0.86], [22.6, 12.6, 1.1], [25, 10.4, 0.85], [-26, 4, 1.0], [6, -28.5, 1.05], [3.2, -30.2, 0.8], [-14, -25.5, 0.95], [9.8, 34.5, 1.0], [30, 27, 0.9]]) { palm[palm[0].length > palm[1].length ? 1 : 0].push({ x, y: altura(x, z), z, a: rnd() * 6.3, s }); reserva(x, z, 1.1); }
   palm.forEach((l, i) => inst(G.palmeira(5 + i * 9), fPalma, l, { prof: sPalma })); palm.flat().forEach((p) => { const g = new THREE.CylinderGeometry(0.24 * p.s, 0.34 * p.s, 5, 7); g.translate(p.x, p.y + 1.7, p.z); solidos.push(g); });
-  const cac = [[], [], []]; for (let i = 0, n = 0; i < 700 && n < 34; i++) { const a = rnd() * 6.283, r = 33 + rnd() * 26, x = Math.cos(a) * r, z = Math.sin(a) * r, y = altura(x, z); if (y < 1.1 || normalT(x, z).y < 0.93 || !cabe(x, z, 1.6)) continue; cac[n % 3].push({ x, y, z, a: rnd() * 6.3, s: 0.75 + rnd() * 0.6 }); reserva(x, z, 1.5); n++; }
-  const gcs = new THREE.CylinderGeometry(0.33, 0.33, 3.4, 7); gcs.translate(0, 1.5, 0); cac.forEach((l, i) => inst(G.cacto(2 + i * 5), fCacto, l, { solido: gcs }));
-  const ag = []; for (let i = 0; i < 900 && ag.length < 70; i++) { const a = rnd() * 6.283, r = 27 + rnd() * 32, x = Math.cos(a) * r, z = Math.sin(a) * r, y = altura(x, z); if (y < 0.9 || normalT(x, z).y < 0.9 || !cabe(x, z, 0.5)) continue; ag.push({ x, y, z, a: rnd() * 6.3, s: 0.6 + rnd() * 0.8 }); } inst(G.agave(3), criaFolha({ vento: 0.02, translucido: 0.12, chave: 'agave', rug: 0.5 }), ag);
+  const PC = cactos.pecas, GRANDES = [8, 9, 11, 2, 4, 5, 8, 9, 11, 3, 6, 7, 12, 0], cac = []; for (let i = 0, n = 0; i < 700 && n < 38; i++) { const a = rnd() * 6.283, r = 33 + rnd() * 26, x = Math.cos(a) * r, z = Math.sin(a) * r, y = altura(x, z); if (y < 1.1 || normalT(x, z).y < 0.93 || !cabe(x, z, 1.6)) continue; cac.push({ k: GRANDES[n % GRANDES.length], x, y: y - 0.06, z, a: rnd() * 6.3, s: 0.85 + rnd() * 0.5 }); reserva(x, z, 1.7); n++; }
+  for (const c of cac) { const t = PC[c.k].tam, alto = t.y * c.s, g = new THREE.CylinderGeometry(0.33, 0.4, alto, 7); g.translate(c.x, c.y + alto / 2, c.z); solidos.push(g); }
+  const ag = []; for (let i = 0; i < 900 && ag.length < 34; i++) { const a = rnd() * 6.283, r = 27 + rnd() * 32, x = Math.cos(a) * r, z = Math.sin(a) * r, y = altura(x, z); if (y < 0.9 || normalT(x, z).y < 0.9 || !cabe(x, z, 0.5)) continue; ag.push({ k: 1, x, y: y - 0.05, z, a: rnd() * 6.3, s: 0.45 + rnd() * 0.45 }); } espalha(cena, PC, cactos.mat, cac, { cel: 34, nome: 'cactos' }); for (const m of espalha(cena, PC, cactos.mat, ag, { cel: 34, nome: 'agaves' })) { m.castShadow = false; m.layers.set(CAMADA.SEM_REFLEXO); }
   const jun = []; for (let i = 0; i < 4000 && jun.length < 210; i++) { const a = rnd() * 6.283, r = 15 + rnd() * 17, x = Math.cos(a) * r, z = Math.sin(a) * r, y = altura(x, z); if (y < -0.62 || y > 0.12 || Math.abs(x) < 2.6 && z > 8 || !cabe(x, z, 0.2) || ruido2(x * 0.22 + 5, z * 0.22) < 0.05) continue; jun.push({ x, y: Math.max(y, -0.5), z, a: rnd() * 6.3, s: 0.7 + rnd() * 0.45 }); } inst(G.taboa(4), fJunco, jun);
   const vit = [], flo = []; for (let i = 0; i < 2500 && vit.length < 58; i++) { const a = rnd() * 6.283, r = 6 + rnd() * 17, x = Math.cos(a) * r, z = Math.sin(a) * r, y = altura(x, z); if (y > -0.4 || y < -2.9 || Math.abs(x) < 3.2 && z > 0 || ruido2(x * 0.16, z * 0.16 + 8) < 0.12) continue; const s = 0.35 + rnd() * 0.6; vit.push({ x, y: 0.012 + rnd() * 0.012, z, a: rnd() * 6.3, s: [s, s, s] }); if (rnd() < 0.3) flo.push({ x: x + s * 0.5, y: 0.02, z: z + s * 0.4, a: rnd() * 6, s: 0.8 + rnd() * 0.4 }); } inst(G.vitoria(), criaFolha({ vento: 0, translucido: 0.1, chave: 'vit', rug: 0.35 }), vit, { sombra: false }); inst(G.flor(), criaFolha({ vento: 0, translucido: 0.5, chave: 'flor' }), flo, { sombra: false });
   // capim em 14 setores, para a placa so desenhar o que aparece
@@ -83,7 +84,7 @@ export function criaMapa(cena, mats, cfg) {
   mapa.mEst = new THREE.InstancedMesh(ge, me, mapa.estrelas.length); mapa.mEst.castShadow = true; mapa.mEst.frustumCulled = false; cena.add(mapa.mEst);
 
   // ---------- colisao: tudo que e solido vira uma malha so com arvore BVH ----------
-  const so = solidos.map((g) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position.clone()); if (g.index) q.setIndex(g.index.clone()); return q.index ? q.toNonIndexed() : q; }); const col = G.junta(so); mapa.bvh = new MeshBVH(col, { maxLeafSize: 8 }); mapa.triangulos = col.attributes.position.count / 3;
+  const col = colisao(solidos); mapa.bvh = new MeshBVH(col, { maxLeafSize: 8 }); mapa.triangulos = col.attributes.position.count / 3;
 
   mapa.passo = (t, dt, pos) => {
     rotor.rotation.z -= dt * (2.6 + 1.1 * Math.sin(t * 0.21)); cab.rotation.y = -0.75 + 0.10 * Math.sin(t * 0.17);

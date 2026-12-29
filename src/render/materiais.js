@@ -1,6 +1,7 @@
 // Materiais do mundo: MeshStandardMaterial do three com a superficie trocada pelo ruido procedural da Forja.
 // modos: 'terreno' (areia + grama + rocha), 'rocha' (triplanar no mundo), 'uv' (madeira, usa a UV do modelo)
 import * as THREE from 'three';
+import { acende } from './pendentes.js';
 
 export const U = { // uniforms compartilhados por todos os materiais
   uTempo: { value: 0 }, uNormal: { value: 1 }, uRMin: { value: 0.4 }, uRMax: { value: 1 }, uRLig: { value: 1 }, uMolhado: { value: 0.7 }, uOcl: { value: 1 }, uEsc: { value: 1 },
@@ -64,6 +65,13 @@ const CORPO = {
     vec3 N=normalize(vMundoN); vec4 mac=texture2D(tGeral,vMundo.xz*.021+vMundo.y*.013); Sup s=triplanar(tRochaC,tRochaN,vMundo+vec3(0.,(mac.r-.5)*1.6,0.),N,.125*uEsc); s.cor*=mix(.84,1.18,mac.g);
     float topo=smoothstep(.72,.93,N.y+(mac.r-.5)*.3); s.cor=mix(s.cor,vec3(.80,.50,.27)*(.75+.5*mac.g),topo*.55); s.r=mix(s.r,.92,topo*.5);
     gMolhado=(1.-smoothstep(.05,.55,vMundo.y+(mac.g-.5)*.4))*uMolhado; s.cor*=mix(1.,.55,gMolhado); s.r=mix(s.r,.18,gMolhado*.85);`,
+  caverna: /* glsl */ `
+    vec3 N=normalize(vMundoN); vec4 mac=texture2D(tGeral,vMundo.xz*.019+vMundo.y*vec2(.015,.011)),mac2=texture2D(tGeral,vMundo.zx*.061+vMundo.y*vec2(.043,.037)); Sup s=triplanar(tCavC,tCavN,vMundo+vec3(0.,(mac.r-.5)*1.2,0.),N,.19*uEsc);
+    s.cor*=mix(vec3(.70,.78,.92),vec3(1.24,1.06,.88),smoothstep(.3,.7,mac.g)); float chao=smoothstep(.62,.93,N.y+(mac2.r-.5)*.30);
+    // piso de terra batida, com a pedra aparecendo nas partes altas do relevo
+    s.cor=mix(s.cor,vec3(.34,.265,.20)*(.60+.75*mac2.g)*(.72+.38*s.ao),chao*.86); s.r=mix(s.r,.93,chao*.6); s.n=normalize(mix(s.n,N,chao*.5)); s.ao=mix(s.ao,1.,chao*.35);
+    float fio=smoothstep(.60,.76,texture2D(tGeral,vec2(dot(vMundo.xz,vec2(.17,.13)),vMundo.y*.010)).g+(mac.r-.5)*.25)*(1.-chao); // agua escorrendo pela parede
+    gMolhado=max(1.-smoothstep(.02,.36,vMundo.y+(mac2.g-.5)*.24),fio*.85)*uMolhado; float fundo=smoothstep(.0,-.4,vMundo.y); s.cor*=mix(1.,.46,gMolhado); s.r=mix(s.r,.13,gMolhado*(1.-fundo)*.92); s.n=normalize(mix(s.n,N,gMolhado*.45*(1.-fio*.6))); s.cor*=mix(vec3(1.),vec3(.45,.80,.82),fundo);`,
   uv: /* glsl */ `
     vec3 N=normalize(vMundoN); vec4 c=texture2D(tMadC,vUv),t=texture2D(tMadN,vUv); vec3 k=nrm(t); vec3 q0=dFdx(vMundo),q1=dFdy(vMundo); vec2 s0=dFdx(vUv),s1=dFdy(vUv);
     vec3 a1=cross(q1,N),a0=cross(N,q0); vec3 T=a1*s0.x+a0*s1.x,B=a1*s0.y+a0*s1.y; float d=max(dot(T,T),dot(B,B)); float e=d==0.?0.:inversesqrt(d);
@@ -73,7 +81,7 @@ const CORPO = {
 function injeta(mat, modo, forja, extraV = '') {
   const t = forja.tex, tx = {
     terreno: { tAreiaC: t.areia.cor, tAreiaN: t.areia.nrm, tGramaC: t.grama.cor, tGramaN: t.grama.nrm, tRochaC: t.rocha.cor, tRochaN: t.rocha.nrm },
-    rocha: { tRochaC: t.rocha.cor, tRochaN: t.rocha.nrm }, uv: { tMadC: t.madeira.cor, tMadN: t.madeira.nrm },
+    rocha: { tRochaC: t.rocha.cor, tRochaN: t.rocha.nrm }, caverna: { tCavC: t.caverna.cor, tCavN: t.caverna.nrm }, uv: { tMadC: t.madeira.cor, tMadN: t.madeira.nrm },
   }[modo];
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U); for (const k in tx) sh.uniforms[k] = { value: tx[k].texture };
@@ -97,6 +105,8 @@ export function criaMateriais(forja) {
     terreno: injeta(base(), 'terreno', forja),
     rocha: injeta(base(), 'rocha', forja),
     madeira: injeta(uv(), 'uv', forja),
+    get caverna() { return acende(injeta(Object.assign(base(), { defines: { STANDARD: '', COM_GI: '' } }), 'caverna', forja)); },
+    get madeiraCaverna() { return acende(injeta(uv(), 'uv', forja)); },
   };
 }
 
