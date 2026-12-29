@@ -1,11 +1,14 @@
 // Modelos gigantes (Tripo, ~5 milhoes de triangulos) -> pecas separadas e leves, mantendo a UV e a textura de fabrica.
-// uso: node blender/itens_1_reduz.mjs MODELO.glb PASTA_TEMP NOME TRIANGULOS_POR_PECA [junto] [corta=ALTURA]
+// uso: node blender/itens_1_reduz.mjs MODELO.glb PASTA_TEMP NOME TRIANGULOS_POR_PECA [junto] [fora=x:z:raio:y;...] [chao=Y] [fundo=Z]
+// fora/chao/fundo recortam o original antes de reduzir: tira cilindros acima de y, o que esta abaixo de Y e o que esta atras de Z
 import { openSync, readSync, writeFileSync } from 'node:fs';
 import { MeshoptSimplifier as MS } from 'three/addons/libs/meshopt_simplifier.module.js';
 const [, , ARQ, TMP, NOME, ALVO, ...op] = process.argv, t0 = Date.now(), diz = (...a) => console.log(...a, ((Date.now() - t0) / 1000).toFixed(1) + 's'); await MS.ready;
 const h = openSync(ARQ, 'r'), le = (n, p) => { const b = new ArrayBuffer(n); let o = 0; while (o < n) o += readSync(h, new Uint8Array(b, o, Math.min(n - o, 1 << 28)), 0, Math.min(n - o, 1 << 28), p + o); return b; }, nj = new DataView(le(4, 12)).getUint32(0, true), g = JSON.parse(Buffer.from(le(nj, 20))), base = 28 + nj;
 const pr = g.meshes[0].primitives[0], ac = (i, c, T) => { const a = g.accessors[i], v = g.bufferViews[a.bufferView]; if (v.byteStride && v.byteStride !== c * T.BYTES_PER_ELEMENT) throw new Error('intercalado'); return new T(le(a.count * c * T.BYTES_PER_ELEMENT, base + (v.byteOffset ?? 0) + (a.byteOffset ?? 0))); };
-const P = ac(pr.attributes.POSITION, 3, Float32Array), N = ac(pr.attributes.NORMAL, 3, Float32Array), T = ac(pr.attributes.TEXCOORD_0, 2, Float32Array), I = ac(pr.indices, 1, Uint32Array), nv = P.length / 3; diz('lido', nv, I.length / 3);
+const P = ac(pr.attributes.POSITION, 3, Float32Array), N = ac(pr.attributes.NORMAL, 3, Float32Array), T = ac(pr.attributes.TEXCOORD_0, 2, Float32Array), nv = P.length / 3; let I = ac(pr.indices, 1, Uint32Array); diz('lido', nv, I.length / 3);
+{ const v = (k) => op.find((o) => o.startsWith(k + '='))?.slice(k.length + 1), cil = (v('fora') ?? '').split(';').filter(Boolean).map((s) => s.split(':').map(Number)), chao = +(v('chao') ?? -9), fundo = +(v('fundo') ?? -9);
+  if (cil.length || chao > -9 || fundo > -9) { let w = 0; const J = new Uint32Array(I.length); for (let i = 0; i < I.length; i += 3) { const m = (c) => (P[I[i] * 3 + c] + P[I[i + 1] * 3 + c] + P[I[i + 2] * 3 + c]) / 3, x = m(0), y = m(1), z = m(2); if (y < chao || z < fundo || cil.some(([a, b, r, h]) => y > h && Math.hypot(x - a, z - b) < r)) continue; J.set(I.subarray(i, i + 3), w); w += 3; } I = J.slice(0, w); diz('recorte', w / 3); } }
 // pecas: mancha ligada no plano do catalogo (x, y)
 let grupo = new Int32Array(nv), n = 1;
 if (!op.includes('junto')) {

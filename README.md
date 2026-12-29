@@ -1,6 +1,6 @@
 # DUCKBOUND
 
-Jogo de plataforma 3D com um pato xerife. Começa numa caverna escura, iluminada só por pendentes rústicos presos no teto, e um portal no fundo dela leva ao oásis. Roda no navegador (Three.js + Vite).
+Jogo de plataforma 3D com um pato xerife. Começa na entrada desabada de uma mina, dentro de uma caverna escura iluminada só por lanternas rústicas penduradas no teto, e um portal no fundo dela leva ao oásis. Roda no navegador (Three.js + Vite).
 
 ## Rodar
 
@@ -45,12 +45,15 @@ A qualidade é escolhida pela placa de vídeo, e a resolução interna se adapta
 | Lugar | Código | Cenário |
 | --- | --- | --- |
 | Caverna | `src/mundo/caverna.js` | `blender/caverna_duckbound.blend`; `blender/gerar_caverna.sh` esculpe a rocha e calcula a luz rebatida |
+| Entrada da mina | `src/mundo/mina.js` | `public/modelos/mina.glb`, encaixada num nicho da rocha (`MINA` e `PLACA` em `blender/caverna_1_malha.py`) |
+| Lanternas | `src/mundo/lanternas.js` | `public/modelos/lanternas.glb`, 15 peças; `PECA` em `caverna.js` diz qual vai em cada ponto de luz |
 | Oásis | `src/mundo/oasis.js` e `src/mundo/mapa.js` | montado no código, com as pedras e os cactos em `public/modelos/` |
 
 ## Colocar um modelo novo
 
 1. Modelos de IA costumam vir com milhões de triângulos. `blender/gerar_itens.sh` separa as peças, reduz, refaz o normal map e grava um `.glb` leve em `public/modelos/`. Os originais ficam fora do repositório.
 2. No código, `modelo('nome')` carrega o arquivo e `espalha(...)` posiciona as cópias (`src/mundo/itens.js`).
+   Para tirar partes do original (árvores, base, fundo), use os recortes `fora`, `chao` e `fundo`; o exemplo da mina está em `gerar_itens.sh`.
 3. Na caverna, passe o material por `acende(...)`: ele passa a receber a luz, a sombra e o rebatimento dos pendentes.
 
 ## O pato no Blender

@@ -97,6 +97,16 @@ function injeta(mat, modo, forja, extraV = '') {
   return mat;
 }
 
+// Cobre com a pedra da caverna so a parte de um modelo pronto que a mascara (GLSL, 0 a 1) escolher; o resto fica com a textura dele.
+function vestePedra(sh, forja, mascara) {
+  Object.assign(sh.uniforms, U, { tCavC: { value: forja.tex.caverna.cor.texture }, tCavN: { value: forja.tex.caverna.nrm.texture } });
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${PARS_V}`).replace('#include <project_vertex>', `#include <project_vertex>\n${MUNDO_V}`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tCavC; uniform sampler2D tCavN;\n${PARS_F}`)
+    .replace('#include <map_fragment>', `#include <map_fragment>\nfloat mPedra=${mascara}; { ${CORPO.caverna}\n diffuseColor.rgb=mix(diffuseColor.rgb,s.cor,mPedra); gN=s.n; gR=mix(.8,mix(uRMin,uRMax,s.r),uRLig); gR=mix(gR,min(gR,s.r),gMolhado); }`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,clamp(gR,.05,1.),mPedra);')
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,(viewMatrix*vec4(gN,0.)).xyz,mPedra));');
+}
+
 export function criaMateriais(forja) {
   U.tGeral.value = forja.geral.texture;
   const base = (o = {}) => new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, ...o });
@@ -106,6 +116,7 @@ export function criaMateriais(forja) {
     rocha: injeta(base(), 'rocha', forja),
     madeira: injeta(uv(), 'uv', forja),
     get caverna() { return acende(injeta(Object.assign(base(), { defines: { STANDARD: '', COM_GI: '' } }), 'caverna', forja)); },
+    vestePedra: (sh, mascara) => vestePedra(sh, forja, mascara),
     get madeiraCaverna() { return acende(injeta(uv(), 'uv', forja)); },
   };
 }

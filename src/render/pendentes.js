@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CAMADA } from './pipeline.js';
 
-export const MAX_LUZ = 15, SLOTS = 4;
+export const MAX_LUZ = 16, SLOTS = 4;
 const v4 = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, -99, 0, 0));
 export const LU = { // uniforms compartilhados por tudo que vive na caverna
   uLP: { value: v4(MAX_LUZ) }, uLR: { value: v4(MAX_LUZ) }, uLS: { value: v4(MAX_LUZ) }, uDM: { value: Array.from({ length: SLOTS }, () => new THREE.Matrix4()) }, tAtlas: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) }, uBorda: { value: 0.005 }, uLCor: { value: new THREE.Color(1, 0.6, 0.29) },
@@ -69,7 +69,7 @@ export class Luminarias {
     this.l.forEach((l, i) => LU.uLR.value[i].set(l.x, l.y - 0.1, l.z, TIPO[l.tipo])); this.slots = Array.from({ length: SLOTS }, () => ({ l: null, w: 0 })); this.cam = new THREE.PerspectiveCamera(150, 1, 0.22, 17); this.cam.up.set(0, 0, -1); this.cam.layers.set(CAMADA.SOMBRA); this.vies = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     this.matS = new THREE.MeshDepthMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }); this.n = 0; this._e = new THREE.Euler();
     const s = dados.sondas, t3 = (d, f) => { const t = new THREE.Data3DTexture(d, ...s.dim); t.format = f; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; LU.tS1.value = t3(s.a, THREE.RGBAFormat); LU.tS2.value = t3(s.b, THREE.RGFormat); LU.uGMin.value.fromArray(dados.min).addScalar(-s.passo / 2); LU.uGTam.value.set(...s.dim.map((d) => 1 / (d * s.passo))); LU.uGIEsc.value = dados.escala;
-    this.matDist = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, uniforms: { uO: { value: V() } }, vertexShader: 'varying vec3 w; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: 'varying vec3 w; uniform vec3 uO; void main(){ gl_FragColor=vec4(distance(w,uO),0.,0.,1.); }' });
+    this.matDist = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, uniforms: { uO: { value: V() }, uPerto: { value: 0 } }, vertexShader: 'varying vec3 w; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: 'varying vec3 w; uniform vec3 uO; uniform float uPerto; void main(){ if(distance(w,uO)<uPerto) discard; gl_FragColor=vec4(distance(w,uO),0.,0.,1.); }' });
     this.matOct = new THREE.ShaderMaterial({ depthFunc: THREE.AlwaysDepth, colorWrite: false, toneMapped: false, uniforms: { tC: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 u; uniform samplerCube tC; void main(){ vec2 p=u*2.-1.; vec3 d=vec3(p.x,-(1.-abs(p.x)-abs(p.y)),p.y); if(d.y>0.) d.xz=(1.-abs(d.zx))*vec2(d.x>=0.?1.:-1.,d.z>=0.?1.:-1.); float r=textureCube(tC,normalize(d)).r; gl_FragDepth=r<.01?1.:min(r/17.,1.); gl_FragColor=vec4(1.); }' });
   }
   // O = lado do quadrinho fixo; os ao vivo tem o dobro
@@ -80,12 +80,12 @@ export class Luminarias {
   // sombra da pedra e dos objetos parados: refaz so quando o cenario muda
   fixas(cena) {
     const { r, O } = this, cubo = new THREE.WebGLCubeRenderTarget(O, { format: THREE.RedFormat, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }), cc = new THREE.CubeCamera(0.05, 17, cubo); cc.layers.set(CAMADA.FIXA); const om = cena.overrideMaterial, bg = cena.background, cor = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); cena.background = null; r.setClearColor(0, 0); this.matOct.uniforms.tC.value = cubo.texture; cena.updateMatrixWorld();
-    for (const l of this.l) { this.matDist.uniforms.uO.value.set(l.x, l.y - 0.1, l.z); cc.position.copy(this.matDist.uniforms.uO.value); cena.overrideMaterial = this.matDist; cc.update(r, cena); cena.overrideMaterial = null; this.quadro((l.i % 4) * O, Math.floor(l.i / 4) * O, O); r.clear(); this.quad.material = this.matOct; this.quad.render(r); }
+    for (const l of this.l) { this.matDist.uniforms.uO.value.set(l.x, l.y - 0.1, l.z); this.matDist.uniforms.uPerto.value = l.fixo ? 0.55 : 0; cc.position.copy(this.matDist.uniforms.uO.value); cena.overrideMaterial = this.matDist; cc.update(r, cena); cena.overrideMaterial = null; this.quadro((l.i % 4) * O, Math.floor(l.i / 4) * O, O); r.clear(); this.quad.material = this.matOct; this.quad.render(r); }
     cena.overrideMaterial = om; cena.background = bg; r.setClearColor(cor, al); r.setRenderTarget(null); cubo.dispose(); LU.tAtlas.value = this.rt.depthTexture; this.n = 0;
   }
   passo(t, dt, pos, c) {
     LU.uLCor.value.set(c.cor); LU.uGI.value = c.intensidade * c.rebatida;
-    for (const l of this.l) { const w = Math.sqrt(9.8 / l.fio), a = 0.034 * c.balanco; this._e.set(a * Math.sin(t * w + l.f1) * (0.7 + 0.3 * Math.sin(t * 0.13 + l.f2)), 0, a * 0.8 * Math.sin(t * w * 1.04 + l.f2)); l.giro.setFromEuler(this._e); l.luz.set(0, -l.fio, 0).applyQuaternion(l.giro).add(l.pivo); l.pisca = 1 + c.chama * (0.05 * Math.sin(t * 9.1 + l.f1 * 5) + 0.04 * Math.sin(t * 15.7 + l.f2 * 9) + 0.05 * Math.sin(t * 2.3 + l.f1)); LU.uLP.value[l.i].set(l.luz.x, l.luz.y, l.luz.z, c.intensidade * l.forca * l.pisca); }
+    for (const l of this.l) { const w = Math.sqrt(9.8 / l.fio), a = 0.034 * c.balanco; this._e.set(a * Math.sin(t * w + l.f1) * (0.7 + 0.3 * Math.sin(t * 0.13 + l.f2)), 0, a * 0.8 * Math.sin(t * w * 1.04 + l.f2)); if (l.fixo) this._e.set(0, 0, 0); l.giro.setFromEuler(this._e); l.luz.set(0, -l.fio, 0).applyQuaternion(l.giro).add(l.pivo); l.pisca = 1 + c.chama * (0.05 * Math.sin(t * 9.1 + l.f1 * 5) + 0.04 * Math.sin(t * 15.7 + l.f2 * 9) + 0.05 * Math.sin(t * 2.3 + l.f1)); LU.uLP.value[l.i].set(l.luz.x, l.luz.y, l.luz.z, c.intensidade * l.forca * l.pisca); }
     // quem ganha sombra ao vivo: os pendentes que mais iluminam o pato; a troca e gradual para nao piscar
     const nota = (l) => l.forca / Math.max(1, l.luz.distanceTo(pos)) ** 1.6, bons = this.l.filter((l) => l.luz.distanceTo(pos) < 15).sort((a, b) => nota(b) - nota(a)).slice(0, c.sombra ? this.nSlots ?? SLOTS : 0); for (const s of LU.uLS.value) s.set(0, 0, 0, 0);
     for (const s of this.slots) { if (s.l && !bons.includes(s.l)) { s.w -= dt * 3; if (s.w <= 0) { s.l = null; s.w = 0; } } if (!s.l) { s.l = bons.find((l) => !this.slots.some((q) => q.l === l)) ?? null; s.novo = true; } else if (bons.includes(s.l)) s.w = Math.min(1, s.w + dt * 3); }
@@ -95,7 +95,7 @@ export class Luminarias {
   chega(p) { let e = 0; for (const l of this.l) { const d = l.luz.distanceTo(p); if (d < 17) e += (l.forca * l.pisca * Math.max(0, 1 - (d / 17) ** 4) ** 2) / Math.max(d, 0.7) ** 1.6; } return e; }
   desenha(cena) {
     const { r, O } = this; this.n++; const bg = cena.background, env = cena.environment; cena.overrideMaterial = this.matS; cena.background = null; cena.environment = null;
-    this.slots.forEach((s, k) => { if (!s.l || (!s.novo && k > 0 && (this.n + k) % (this.nSlots > 3 ? 3 : 2))) return; s.novo = false; const c = this.cam; c.position.copy(s.l.luz); c.lookAt(c.position.x, c.position.y - 1, c.position.z); c.updateMatrixWorld(); LU.uDM.value[k].copy(this.vies).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); this.quadro(O * 4 + (k % 2) * O * 2, Math.floor(k / 2) * O * 2, O * 2); r.clear(); r.render(cena, c); });
+    this.slots.forEach((s, k) => { if (!s.l || (!s.novo && k > 0 && (this.n + k) % (this.nSlots > 3 ? 3 : 2))) return; s.novo = false; const c = this.cam, perto = s.l.fixo ? 0.55 : 0.22; if (c.near !== perto) { c.near = perto; c.updateProjectionMatrix(); } c.position.copy(s.l.luz); c.lookAt(c.position.x, c.position.y - 1, c.position.z); c.updateMatrixWorld(); LU.uDM.value[k].copy(this.vies).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); this.quadro(O * 4 + (k % 2) * O * 2, Math.floor(k / 2) * O * 2, O * 2); r.clear(); r.render(cena, c); });
     cena.overrideMaterial = null; cena.background = bg; cena.environment = env; r.setRenderTarget(null);
   }
 }
