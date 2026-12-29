@@ -85,6 +85,7 @@ export async function criaCaverna({ r, cfg, U, mats, avisa }) {
   const FR = new THREE.Color();
   // o reflexo do rio so guarda pedra, lanterna, brilho, laje e pato: o resto nao se nota na agua e pesa
   cena.traverse((m) => { if ((m.isMesh || m.isPoints) && /^(mina|portal|pedras|ponto salvo|poste|cama|bicos|armadilha|rochas|contorno|cordas|placa|barril|cogumelo|muro|rede|marca|facho)/.test(m.name) && m.layers.isEnabled(0)) { m.layers.disable(0); m.layers.enable(CAMADA.SEM_REFLEXO); } });
+  cena.traverse((m) => { if (m.isMesh && /^(rocha|rochedo|laje|carrinho)$/.test(m.name) && !m.isInstancedMesh && !m.material.transparent && !m.material.alphaTest && m.material.side === THREE.FrontSide) m.layers.enable(CAMADA.ANTES); });
   return {
     nome: 'caverna', cena, mapa, lago, part, lum, sol: null, pocas, claro: 0.62, inicio: { pos: V(1.5, 0.4, 6.1), giro: Math.PI, yaw: 0.12 }, volta: { pos: portal.frente.clone(), giro: portal.giroSaida }, festa: 'Todos os bicos de ouro da caverna! O portal espera no fundo do salão.', dicaVolta: 'De volta à caverna. Os bicos de ouro que faltam brilham no escuro.', dica: 'O chão é só o rio: pule de pedra em pedra. A correnteza traz você de volta.',
     liga(j) { jogo = j; arma.liga(j); }, grito: (q) => { arma.grito(q); gritos.push(q); }, alvos: () => arma.alvos(), sacode: (p) => arma.sacode(p), solto: (c) => arma.solto(c), capturou: () => arma.capturou(), arma, fase, relva, pedras,

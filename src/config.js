@@ -1,6 +1,6 @@
 // Todos os ajustes graficos do jogo moram aqui. O painel (tecla G) edita este objeto ao vivo; cada lugar tem o seu padrao.
 export const PADRAO = { // vale para o oasis e serve de base para os outros lugares
-  qualidade: { nivel: 'auto', escala: 1, adaptativa: true }, controles: { ataque: 'KeyF', mouse: true },
+  qualidade: { nivel: matchMedia('(pointer: coarse)').matches ? 'auto' : 'alto', escala: 1, adaptativa: true }, controles: { ataque: 'KeyF', mouse: true },
   sol: { intensidade: 4.6, cor: '#ffdcae', sombra: true },
   ceu: { ligado: true, brilho: 1, luzAmbiente: 0.85, disco: 26 },
   pendentes: { intensidade: 27, cor: '#ffc07a', rebatida: 1.05, escuro: 0.4, sombra: true, balanco: 1, chama: 1 },
@@ -32,12 +32,13 @@ export const PRESETS_COR = {
   'Noite americana': { exposicao: 0.3, temperatura: -0.55, contraste: 1.12, saturacao: 0.72, vibracao: 0, sombras: '#6c7ca8', luzes: '#7c88a0', vinheta: 0.5 },
 };
 
-// lampada = lado do quadro de sombra de cada pendente; slots = pendentes com sombra ao vivo; cone = amostras da luz volumetrica por pendente; pixels = resolucao interna de partida
+// lampada = lado do quadro de sombra de cada pendente; slots = pendentes com sombra ao vivo; cone = amostras da luz volumetrica por pendente; pixels = resolucao interna de partida;
+// taa = suavizador temporal: a imagem sai sempre na resolucao da tela (ate 'tela' pixels), e a resolucao interna nunca desce de 'min'; poupa = reflexo do rio um quadro sim, outro nao
 export const NIVEIS = {
-  leve: { leve: true, pixels: 5e5, dpr: 0.75, msaa: 0, sombra: 1024, reflexo: 0.3, vol: 4, passos: 12, blur: 5, bloom: 5, grama: 0.35, aniso: 2, lampada: 192, slots: 2, cone: 4 },
-  medio: { leve: true, pixels: 7e5, dpr: 0.9, msaa: 0, sombra: 2048, reflexo: 0.42, vol: 3, passos: 16, blur: 7, bloom: 6, grama: 0.7, aniso: 4, lampada: 320, slots: 3, cone: 5 },
-  alto: { pixels: 2.1e6, dpr: 1, msaa: 2, sombra: 2048, reflexo: 0.5, vol: 2, passos: 20, blur: 9, bloom: 6, grama: 1, aniso: 8, lampada: 448, slots: 4, cone: 6 },
-  ultra: { dpr: 1.5, msaa: 4, sombra: 4096, reflexo: 0.8, vol: 2, passos: 36, blur: 14, bloom: 7, grama: 1, aniso: 16, lampada: 704, slots: 4, cone: 10 },
+  leve: { leve: true, poupa: true, taa: true, tela: 1.6e6, pixels: 5.5e5, min: 0.5, dpr: 1, msaa: 0, sombra: 1024, reflexo: 0.26, vol: 4, passos: 12, blur: 5, bloom: 5, grama: 0.35, aniso: 2, lampada: 192, slots: 2, cone: 4 },
+  medio: { leve: true, poupa: true, taa: true, tela: 2.4e6, pixels: 7.5e5, min: 0.55, dpr: 1, msaa: 0, sombra: 2048, reflexo: 0.3, vol: 3, passos: 14, blur: 7, bloom: 6, grama: 0.7, aniso: 4, lampada: 320, slots: 3, cone: 4 },
+  alto: { poupa: true, taa: true, tela: 3.7e6, pixels: 1.2e6, min: 0.56, dpr: 1, msaa: 0, sombra: 2048, reflexo: 0.32, vol: 3, passos: 16, blur: 9, bloom: 6, grama: 1, aniso: 8, lampada: 448, slots: 4, cone: 4 },
+  ultra: { min: 0.6, dpr: 1.5, msaa: 4, sombra: 4096, reflexo: 0.8, vol: 2, passos: 36, blur: 14, bloom: 7, grama: 1, aniso: 16, lampada: 704, slots: 4, cone: 10 },
 };
 
 const CHAVE = 'duckbound.graficos.v3';

@@ -62,9 +62,9 @@ O jogo já abre com os gráficos prontos, e cada lugar (caverna e oásis) tem o 
 | Traço de quadrinho: balão QUACK, ondas do grito, coroa e vagas do mergulho | `src/render/desenho.js` |
 | Malhas leves para longe, sombra e reflexo; folhas iluminadas por vértice | `src/render/leve.js` |
 | Partículas: poeira na luz, mariposas, goteiras, vaga-lumes | `src/render/particulas.js` |
-| Luz volumétrica, névoa, motion blur, bloom e color grading | `src/render/pipeline.js` |
+| Luz volumétrica, névoa, motion blur, bloom, color grading e suavizador temporal | `src/render/pipeline.js` |
 
-A qualidade é escolhida pela placa de vídeo, e a resolução interna se adapta para buscar 60 quadros por segundo.
+O padrão é a qualidade alta (no celular, a escolha é automática). A imagem sai sempre na resolução da tela: a cena é desenhada com menos pixels, até onde a placa aguenta 60 quadros por segundo, e o suavizador temporal junta os últimos quadros para não serrilhar. Os níveis estão em `src/config.js`.
 
 ## Os lugares
 
